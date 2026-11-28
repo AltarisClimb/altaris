@@ -6,6 +6,7 @@ import { logo } from "../ui/brand.js";
 import { ic } from "../ui/icons.js";
 import { unreadCount } from "./library.js";
 import { inboxCount } from "./staff.js";
+import { pendingCount } from "./pro.js";
 /* ================================================================
    9. VIEW STATE & SHELL
    ================================================================ */
@@ -25,6 +26,7 @@ const View = {
   onb: null,              // onboarding wizard state
   runner: null,           // test runner state
   msgDraft: "",
+  acctQ: "",              // Admin : recherche de comptes (pas de liste de tout le monde)
   theme: null
 };
 try{ View.theme = localStorage.getItem("altaris.theme") || null; }catch(e){}
@@ -79,6 +81,7 @@ function tabBadge(id){
   if (isStaff(me)){
     if (id === "inbox") return inboxCount(me);
     if (id === "messages") return unreadCount(me.id);
+    if (id === "admin" && me.role === "admin") return pendingCount();
   }
   return 0;
 }

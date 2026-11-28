@@ -230,6 +230,8 @@ const Store = {
     try{ this.mergeUsers(await Remote.profiles()); }catch(e){ /* hors ligne : cache */ }
     /* Admin : demandes de formule en attente, pour « À traiter ». */
     if (Session.user.role === "admin") try{ Remote.requests = await Remote.planRequests(); }catch(e){}
+    /* Demandes pour devenir coach : toutes pour l'admin, la sienne pour un grimpeur. */
+    if (Session.user.role !== "coach") try{ await Remote.loadCoachApps(); }catch(e){ /* migration absente ou hors ligne */ }
     /* Visios : créneaux du coach (encadrant) ou de son coach (grimpeur Premium). */
     if (can(Session.user, "calls")) try{ await Remote.loadCalls(); }catch(e){}
     for (const col of REMOTE_COLS){
@@ -374,6 +376,7 @@ const Store = {
       this.data[c] = keep;
     });
     this.data.threads = {};
+    Remote.coachApps = []; Remote.meta = {};
     this.saveLocal();
     try{ if (userId) localStorage.removeItem("altaris.exercises." + userId); }catch(e){}
   },
@@ -502,8 +505,9 @@ const Access = {
   climbers(){
     const me = Session.live(); if (!me) return [];
     const all = Store.list("users").filter(u => u.role === "climber" && u.status !== "suspended" && visible(u));
-    if (me.role === "admin") return all;
-    if (me.role === "coach")  return all.filter(u => u.coachId === me.id);
+    /* L'admin encadre comme un coach : ses onglets de coach ne montrent que ses grimpeurs.
+       Tous les comptes restent gérables depuis l'onglet Admin (recherche). */
+    if (me.role === "admin" || me.role === "coach") return all.filter(u => u.coachId === me.id);
     return all.filter(u => u.id === me.id);
   },
   canSee(userId){

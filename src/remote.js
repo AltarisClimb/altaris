@@ -123,6 +123,7 @@ const Remote = {
 
   async userId(){
     const { data } = await this.client.auth.getSession();
+    this.meta = (data.session && data.session.user.user_metadata) || {};
     return data.session ? data.session.user.id : null;
   },
 
@@ -220,6 +221,54 @@ const Remote = {
   async deleteMedia(path, bucket){
     const { error } = await this.client.storage.from(bucket || "media").remove([path]);
     if (error) throw error;
+  },
+  /** Contenu du fichier (Blob), pour l'afficher sans ouvrir img-src de la CSP. */
+  async downloadMedia(path, bucket){
+    const { data, error } = await this.client.storage.from(bucket || "media").download(path);
+    if (error) throw error;
+    return data;
+  },
+
+  /* ---------- devenir coach (table coach_applications, bucket privé "pro-docs") ---------- */
+  /** Demandes visibles (RLS) : toutes pour un admin, les siennes pour un grimpeur. */
+  coachApps: [],
+  /** Faux tant que la migration n'est pas appliquée : l'interface reste cachée. */
+  proReady: false,
+  async loadCoachApps(){
+    const { data, error } = await this.client.from("coach_applications")
+      .select("id, user_id, status, card_path, insurance_path, message, reason, decided_by, decided_at, created_at")
+      .order("created_at", { ascending: false }).limit(200);
+    if (error){ this.proReady = false; throw error; }
+    this.proReady = true;
+    this.coachApps = data;
+    return data;
+  },
+  async applyCoach(cardPath, insurancePath, message){
+    const { error } = await this.client.from("coach_applications")
+      .insert({ card_path: cardPath, insurance_path: insurancePath, message: message || null });
+    if (error) throw error;
+    await this.loadCoachApps();
+  },
+  /** Accepter fait du compte un coach (côté serveur, dans la même transaction). */
+  async decideCoach(id, approve, reason){
+    const { error } = await this.client.rpc("decide_coach_application", { app: id, approve: !!approve, why: reason || null });
+    if (error) throw error;
+    await this.loadCoachApps();
+  },
+  /** Avant de supprimer un compte : ses pièces (Storage ne suit pas la cascade de la base). */
+  async deleteProDocs(userId){
+    const { data, error } = await this.client.storage.from("pro-docs").list(userId, { limit: 100 });
+    if (error || !data || !data.length) return;
+    await this.client.storage.from("pro-docs").remove(data.map(f => userId + "/" + f.name));
+  },
+  /** Inscrit comme pro, pièces pas encore envoyées ou en attente (métadonnées du compte :
+   *  seulement l'écran à montrer, jamais un droit — le rôle ne change qu'à la décision d'un admin). */
+  meta: {},
+  wantsCoach(){ return !!(this.meta && this.meta.wants_coach); },
+  async setWantsCoach(on){
+    const { error } = await this.client.auth.updateUser({ data: { wants_coach: !!on } });
+    if (error) throw error;
+    this.meta = Object.assign({}, this.meta, { wants_coach: !!on });
   },
 
   /* ---------- vidéos de démonstration des exercices (coachs, admins) ---------- */
@@ -464,11 +513,12 @@ const Remote = {
   },
 
   /** Renvoie true si une session est ouverte, false si l'e-mail doit être confirmé. */
-  /** names = { first, last, full } ; le serveur recompose « Prénom NOM » à partir de first/last. */
-  async signUp(email, password, names){
+  /** names = { first, last, full } ; le serveur recompose « Prénom NOM » à partir de first/last.
+   *  pro : inscription comme coach (le compte reste grimpeur jusqu'à la décision d'un admin). */
+  async signUp(email, password, names, pro){
     const { data, error } = await this.client.auth.signUp({
       email, password,
-      options: { data: { first_name: names.first, last_name: names.last, full_name: names.full },
+      options: { data: { first_name: names.first, last_name: names.last, full_name: names.full, wants_coach: !!pro },
                  emailRedirectTo: location.origin + location.pathname }
     });
     if (error) throw error;

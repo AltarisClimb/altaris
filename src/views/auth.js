@@ -144,12 +144,22 @@ function remoteSignUpModal(){
       '<label class="f"><span class="lb">' + esc(t("auth.password")) + '</span>' +
         pwField("na-pass", ' type="password" autocomplete="new-password"') +
         '<span class="hint">' + esc(t("auth.passwordHint")) + '</span></label>' +
-      '<div class="notice acc">' + ic("shield") + '<span>' + esc(t("auth.remoteRoleD")) + '</span></div>' +
+      /* Grimpeur ou pro : un pro envoie ensuite sa carte et son assurance, un admin valide. */
+      '<fieldset class="pro-type"><legend class="lb">' + esc(t("auth.iAm")) + '</legend>' +
+        ['climber', 'pro'].map((k, i) =>
+          '<label class="pro-opt"><input type="radio" name="na-kind" value="' + k + '"' + (i ? '' : ' checked') + '>' +
+            '<span><b>' + esc(t("auth.kind." + k)) + '</b><span class="hint">' + esc(t("auth.kind." + k + "D")) + '</span></span></label>').join("") +
+      '</fieldset>' +
+      '<div class="notice acc" id="na-kind-d">' + ic("shield") + '<span>' + esc(t("auth.remoteRoleD")) + '</span></div>' +
       '<div id="na-err" class="notice crit" style="display:none">' + ic("alert") + '<span></span></div>' +
     '</div>',
     footer: '<button class="btn ghost" data-c>' + esc(t("g.cancel")) + '</button><button class="btn pri" id="na-ok">' + esc(t("g.confirm")) + '</button>',
     onMount(root){
       $("[data-c]", root).onclick = () => Modal.close();
+      const isPro = () => { const r = $('input[name="na-kind"]:checked', root); return !!r && r.value === "pro"; };
+      root.querySelectorAll('input[name="na-kind"]').forEach(r => r.onchange = () => {
+        $("#na-kind-d span", root).textContent = t(isPro() ? "auth.proD" : "auth.remoteRoleD");
+      });
       $("#na-ok", root).onclick = async () => {
         const first = $("#na-first", root).value, last = $("#na-last", root).value;
         const name = first.trim() && last.trim() ? personName(first, last) : "";
@@ -158,14 +168,16 @@ function remoteSignUpModal(){
         if (!name || !mail || !pass) return authError(root, t("er.required"));
         if (pass.length < 8) return authError(root, t("auth.passwordHint"));
         let signedIn;
-        try{ signedIn = await Remote.signUp(mail, pass, { first: personName(first, ""), last: personName("", last), full: name }); }
+        const pro = isPro();
+        try{ signedIn = await Remote.signUp(mail, pass, { first: personName(first, ""), last: personName("", last), full: name }, pro); }
         catch(e){ return authError(root, authMessage(e)); }
         Modal.close();
         if (!signedIn){ checkMailModal(mail); return; }
         await Session.restoreRemote();
         if (!Session.user) return toast(t("auth.noProfile"), "crit");
-        audit("account_created", Session.user.role);
-        if (Session.user.role === "climber"){ View.onb = { step: 0, data: { sex:"x", discipline:"both", injuries: [], availability: [], goals: [] } }; }
+        audit("account_created", pro ? "coach (pending)" : Session.user.role);
+        /* Un pro passe d'abord par l'envoi de ses pièces (écran de vérification). */
+        if (Session.user.role === "climber" && !pro){ View.onb = { step: 0, data: { sex:"x", discipline:"both", injuries: [], availability: [], goals: [] } }; }
         enter(Session.user);
       };
     }

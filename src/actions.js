@@ -25,6 +25,7 @@ import { freeSessionModal, gearModal, goalModal } from "./views/training.js";
 import { videoModal, videoNewModal } from "./views/videos.js";
 import { ascentModal } from "./views/logbook.js";
 import { recapModal } from "./views/recap.js";
+import { proApplyModal, proApproveModal, proDocModal, proRejectModal } from "./views/pro.js";
 import { planPreviewModal, signatureModal } from "./views/signature.js";
 import { sessionsOf } from "./views/climber.js";
 import { TABS, View } from "./views/shell.js";
@@ -195,6 +196,18 @@ const ACTIONS = {
   /* Depuis « À traiter » : ouvrir la fiche du grimpeur dans l'onglet Athlètes. */
   "athlete-go": (v) => { View.tab = "athletes"; View.athlete = v || null; window.scrollTo(0,0); render(); },
   "admin-tab": (v) => { View.adminTab = v; window.scrollTo(0,0); render(); },
+  /* Depuis « À traiter » : un sous-onglet de l'Admin (ex. demandes de coach). */
+  "admin-go": (v) => { View.tab = "admin"; View.adminTab = v; window.scrollTo(0,0); render(); },
+  /* --- devenir coach --- */
+  "pro-apply": () => proApplyModal(),
+  "pro-doc": (v) => proDocModal(v),
+  "pro-approve": (v) => proApproveModal(v),
+  "pro-reject": (v) => proRejectModal(v),
+  /* Inscrit comme pro : utiliser l'espace grimpeur en attendant (la demande reste suivie dans le profil). */
+  "pro-skip": async () => {
+    try{ await Remote.setWantsCoach(false); }catch(e){ return toast(t("er.saveFailed"), "crit"); }
+    render();
+  },
   "cal-for": (v) => { View.calFor = v; render(); },
   "inbox-for": (v) => { View.inboxFor = v || null; render(); },
   "plan-athlete": (v) => { View.calFor = v; View.tab = "planning"; View.athlete = null; window.scrollTo(0,0); render(); },
@@ -369,6 +382,7 @@ document.addEventListener("input", (e) => {
   const el = e.target.closest("[data-act-input]");
   if (el){
     if (el.dataset.actInput === "ex-q"){ View.exFilter.q = el.value; renderDebounced(); }
+    if (el.dataset.actInput === "acct-q"){ View.acctQ = el.value; renderDebounced(); }
     if (el.dataset.actInput === "msg"){ View.msgDraft = el.value; growInput(el); }
     if (el.dataset.actInput === "pl-dur" && View.player){ View.player.durInput = el.value; }
     if (el.dataset.actInput === "pl-fb" && View.player){ View.player.fb = el.value; }

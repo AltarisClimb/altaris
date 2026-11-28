@@ -18,6 +18,7 @@ import { callCard } from "./calls.js";
 import { View, isStaff, presenceDot, presenceText } from "./shell.js";
 import { gearSection, goalCard } from "./training.js";
 import { networkSection, whereLine } from "./network.js";
+import { proProfileSection } from "./pro.js";
 /* ================================================================
    15. EXERCISE BANK
    ================================================================ */
@@ -228,8 +229,10 @@ async function sendMessage(from, to, msg){
   return true;
 }
 function unreadCount(userId){
+  /* Les conversations de mes grimpeurs (un admin n'est pas notifié pour ceux des autres coachs). */
+  const mineIds = new Set(Access.climbers().map(c => c.id));
   const mine = Remote.client
-    ? (th) => th.athleteId && (th.athleteId === userId || Access.canSee(th.athleteId))
+    ? (th) => th.athleteId && (th.athleteId === userId || mineIds.has(th.athleteId))
     : (th) => (th.participants||[]).indexOf(userId) >= 0;
   return Store.list("threads").filter(mine)
     .reduce((n, th) => {
@@ -332,6 +335,7 @@ function viewProfile(me){
       '<p class="small muted">' + esc(t("pay.d")) + '</p>' +
       '<div class="row tight noprint"><button class="btn sm" data-act="billing-portal">' + ic("lock") + esc(t("pay.manage")) + '</button></div></div>' : '') +
 
+    proProfileSection(me) +
     networkSection(me) +
     notifSection() +
     emailSection(me) +

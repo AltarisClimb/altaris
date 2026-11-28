@@ -419,6 +419,57 @@ select t.ok('the coach sees the climber who opted in, only them', (select count(
 reset role;
 select t.as(null);
 
+-- ================= coach applications: two watermarked documents, an admin decides
+\set P '''00000000-0000-0000-0000-0000000000d1'''
+insert into auth.users (id, email) values (:P, 'pro@x');
+update profiles set teacher_id = :T1 where id = :P;
+select t.as(:P); set role authenticated;
+select t.ok('a climber uploads their pro card into their own folder', t.rows('insert into storage.objects (bucket_id, name) values (''pro-docs'', ''00000000-0000-0000-0000-0000000000d1/card.jpg'')') = 1);
+select t.ok('and their insurance certificate', t.rows('insert into storage.objects (bucket_id, name) values (''pro-docs'', ''00000000-0000-0000-0000-0000000000d1/ins.jpg'')') = 1);
+select t.err('a climber cannot upload into someone else''s folder', 'insert into storage.objects (bucket_id, name) values (''pro-docs'', ''00000000-0000-0000-0000-0000000000c1/x.jpg'')');
+select t.err('an application must point at files the applicant uploaded', 'insert into coach_applications (card_path, insurance_path) values (''00000000-0000-0000-0000-0000000000d1/card.jpg'', ''00000000-0000-0000-0000-0000000000d1/nope.jpg'')');
+select t.err('an applicant cannot approve themselves on submission', 'insert into coach_applications (card_path, insurance_path, status) values (''00000000-0000-0000-0000-0000000000d1/card.jpg'', ''00000000-0000-0000-0000-0000000000d1/ins.jpg'', ''approved'')');
+select t.ok('a climber applies to become a coach', t.rows('insert into coach_applications (card_path, insurance_path, message) values (''00000000-0000-0000-0000-0000000000d1/card.jpg'', ''00000000-0000-0000-0000-0000000000d1/ins.jpg'', ''DE JEPE'')') = 1);
+select t.err('one pending application at a time', 'insert into coach_applications (card_path, insurance_path) values (''00000000-0000-0000-0000-0000000000d1/ins.jpg'', ''00000000-0000-0000-0000-0000000000d1/card.jpg'')');
+select t.ok('the applicant cannot change their application', t.rows('update coach_applications set status = ''approved''') = 0);
+select t.err('the applicant cannot decide', 'select decide_coach_application((select id from coach_applications limit 1), true)');
+select t.ok('the applicant cannot delete their documents', t.rows('delete from storage.objects where bucket_id = ''pro-docs''') = 0);
+reset role;
+select t.as(:T1); set role authenticated;
+select t.ok('their coach sees neither the application nor the documents', (select count(*) from coach_applications) = 0
+  and (select count(*) from storage.objects where bucket_id = 'pro-docs') = 0);
+select t.err('a coach cannot decide', 'select decide_coach_application((select id from coach_applications limit 1), true)');
+reset role;
+select t.as(:S2); set role authenticated;
+select t.ok('another climber sees nothing', (select count(*) from coach_applications) = 0
+  and (select count(*) from storage.objects where bucket_id = 'pro-docs') = 0);
+reset role;
+select t.as(:A); set role authenticated;
+select t.ok('the admin sees the application and both documents', (select count(*) from coach_applications where status = 'pending') = 1
+  and (select count(*) from storage.objects where bucket_id = 'pro-docs') = 2);
+select decide_coach_application((select id from coach_applications where user_id = :P), false, 'Carte expirée');
+reset role;
+select t.ok('a refusal keeps the climber a climber, with the reason', (select role from profiles where id = :P) = 'student'
+  and (select reason from coach_applications where user_id = :P) = 'Carte expirée');
+select t.as(:P); set role authenticated;
+select t.ok('a refused climber may apply again', t.rows('insert into coach_applications (card_path, insurance_path) values (''00000000-0000-0000-0000-0000000000d1/card.jpg'', ''00000000-0000-0000-0000-0000000000d1/ins.jpg'')') = 1);
+reset role;
+select t.as(:A); set role authenticated;
+select decide_coach_application((select id from coach_applications where user_id = :P and status = 'pending'), true);
+select t.err('a decision is final', 'select decide_coach_application((select id from coach_applications where user_id = ' || quote_literal(:P) || ' and status = ''approved''), false)');
+reset role;
+select t.ok('approval makes them a coach, without a coach of their own', (select role = 'teacher' and teacher_id is null from profiles where id = :P));
+select t.ok('the documents are kept after the decision', (select count(*) from storage.objects where bucket_id = 'pro-docs') = 2);
+select t.as(:P); set role authenticated;
+select t.ok('the new coach still reads their own documents', (select count(*) from storage.objects where bucket_id = 'pro-docs') = 2);
+select t.err('a coach cannot apply again', 'insert into coach_applications (card_path, insurance_path) values (''00000000-0000-0000-0000-0000000000d1/card.jpg'', ''00000000-0000-0000-0000-0000000000d1/ins.jpg'')');
+select t.err('a coach cannot upload into pro-docs', 'insert into storage.objects (bucket_id, name) values (''pro-docs'', ''00000000-0000-0000-0000-0000000000d1/more.jpg'')');
+reset role;
+select t.as(:A); set role authenticated;
+select t.ok('only an admin deletes the documents', t.rows('delete from storage.objects where bucket_id = ''pro-docs''') = 2);
+reset role;
+select t.as(null);
+
 -- ================= anon
 select t.as(null); set role anon;
 select t.err('anon cannot use the directory', 'select count(*) from directory()');
@@ -428,4 +479,5 @@ select t.err('anon cannot read exercises', 'select count(*) from exercises');
 select t.err('anon cannot read sessions', 'select count(*) from athlete_docs');
 select t.err('anon cannot read messages', 'select count(*) from messages');
 select t.err('anon cannot read calendar tokens', 'select count(*) from calendar_tokens');
+select t.err('anon cannot read coach applications', 'select count(*) from coach_applications');
 reset role;

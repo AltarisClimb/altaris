@@ -10,7 +10,7 @@
    PRECACHE lists every module. It is generated from the source tree —
    if you add a file under src/, add it here too or it will be missing
    offline. Bump VERSION on every release so clients refresh the cache. */
-const VERSION = "altaris-v1.27.0";
+const VERSION = "altaris-v1.28.0";
 const SHELL = VERSION + "-shell";
 const FONTS = VERSION + "-fonts";
 const PRECACHE = [
@@ -39,6 +39,7 @@ const PRECACHE = [
   "./src/domain/logbook.js",
   "./src/domain/periodization.js",
   "./src/domain/plans.js",
+  "./src/domain/proapp.js",
   "./src/domain/program.js",
   "./src/domain/progress.js",
   "./src/domain/network.js",
@@ -54,6 +55,7 @@ const PRECACHE = [
   "./src/main.js",
   "./src/media.js",
   "./src/modals.js",
+  "./src/prodocs.js",
   "./src/remote.js",
   "./src/seed.js",
   "./src/splash.js",
@@ -65,6 +67,8 @@ const PRECACHE = [
   "./src/ui/icons.js",
   "./src/ui/poses.js",
   "./src/ui/tokens.css",
+  "./src/vendor/pdf.min.js",
+  "./src/vendor/pdf.worker.min.js",
   "./src/vendor/supabase.js",
   "./src/views/auth.js",
   "./src/views/availgrid.js",
@@ -76,6 +80,7 @@ const PRECACHE = [
   "./src/views/logbook.js",
   "./src/views/onboarding.js",
   "./src/views/player.js",
+  "./src/views/pro.js",
   "./src/views/progress.js",
   "./src/views/recap.js",
   "./src/views/review.js",
