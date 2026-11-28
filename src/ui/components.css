@@ -1115,3 +1115,32 @@ main > *{animation:fade-up .22s ease both}
 .filt svg{width:14px; height:14px; flex:none}
 .filt{white-space:nowrap}
 textarea.inp.wa-input{min-height:42px; resize:none}
+
+/* Devenir coach : type de compte, pièces filigranées, étapes, examen par l'admin */
+.pro-type{border:0; margin:0; padding:0; display:grid; gap:8px}
+.pro-type legend{margin-bottom:6px}
+.pro-opt{display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:12px; border:1px solid var(--line);
+  background:var(--surface-2); cursor:pointer}
+.pro-opt input{margin-top:3px; accent-color:var(--accent)}
+.pro-opt > span{display:flex; flex-direction:column; gap:2px; min-width:0}
+.pro-opt:has(input:checked){border-color:var(--accent-line); background:var(--accent-wash)}
+.pro-slot{display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:12px; border:1px dashed var(--line); background:var(--surface-2)}
+.pro-slot .between{gap:12px; align-items:flex-start}
+.pro-prev{display:flex; flex-direction:column; gap:6px}
+.pro-prev img{display:block; max-width:100%; max-height:320px; object-fit:contain; border-radius:8px; border:1px solid var(--line); background:#fff}
+.pro-steps{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+.pro-step{display:flex; align-items:center; gap:10px; font-size:14px; color:var(--ink-2)}
+.pro-step.now{color:var(--ink); font-weight:600}
+.pro-n{width:26px; height:26px; flex:none; border-radius:50%; display:grid; place-items:center; font:700 12px/1 var(--sans);
+  background:var(--surface-2); border:1px solid var(--line)}
+.pro-n svg{width:14px; height:14px}
+.pro-step.done .pro-n{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
+.pro-step.now .pro-n{border-color:var(--accent); color:var(--accent)}
+.pro-thumbs{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px}
+.pro-thumb{display:flex; flex-direction:column; gap:6px; padding:6px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); text-align:left}
+.pro-thumb img{width:100%; height:150px; object-fit:cover; object-position:top; border-radius:6px; background:var(--surface-3)}
+.pro-thumb span{font-size:12px; font-weight:600; color:var(--ink-2)}
+.pro-thumb:hover{border-color:var(--accent-line)}
+.pro-done > summary{list-style:none; cursor:pointer; justify-content:space-between}
+.pro-done > summary::-webkit-details-marker{display:none}
+.pro-big img{display:block; max-width:100%; margin:0 auto; border-radius:8px; background:#fff}

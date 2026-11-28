@@ -154,10 +154,12 @@ qui inclut Londres et Zurich.
 | Clé et URL du projet | `src/config.js` (clé publiable uniquement, jamais `service_role`) |
 | Banque d'exercices v2 (82 exercices × 3 variantes + silhouettes) | `node scripts/build-bank-v2.mjs <outil-entrainement-escalade.html>` → migration |
 
-**Rôles :** `admin` (coach avec super-pouvoirs : voit tous les grimpeurs et gère
-la plateforme), `teacher` (coach : ses grimpeurs), `student` (grimpeur). Tout
-nouveau compte est `student` ; un admin change le rôle dans l'onglet Comptes.
-Le premier admin se crée depuis le SQL Editor :
+**Rôles :** `admin` (coach avec super-pouvoirs : gère la plateforme ; dans ses
+onglets de coach, seulement les grimpeurs qui lui sont rattachés), `teacher`
+(coach : ses grimpeurs), `student` (grimpeur). Tout nouveau compte est
+`student` ; un admin change le rôle dans l'onglet Comptes (recherche par nom
+ou e-mail, pas de liste de tous les comptes). Le premier admin se crée depuis
+le SQL Editor :
 
 ```sql
 update public.profiles set role = 'admin' where email = 'vous@exemple.fr';
@@ -174,6 +176,28 @@ ou `npx supabase db push` après `npx supabase link`.
 modèles dont les liens pointent vers le site :
 `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=email` (inscription),
 `type=recovery` (mot de passe), `type=invite` (invitation).
+
+### Devenir coach (vérification des pièces)
+
+Migration `20261011000000_coach_applications.sql`. À l'inscription, on choisit
+« Grimpeur » ou « Coach (professionnel) » ; un grimpeur peut aussi demander
+plus tard depuis son profil. Le pro envoie sa **carte professionnelle** et son
+**attestation d'assurance** (photo ou PDF). Sur l'appareil, chaque pièce est
+convertie en image (les PDF par pdf.js, `src/vendor/pdf.min.js`, Apache-2.0,
+4 pages au plus) et un **filigrane daté** au nom de la personne est gravé
+dessus ; seul ce JPEG part, dans le bucket privé `pro-docs`
+(`<uuid>/<fichier>`, lisible par la personne et les admins seulement).
+
+- La demande (`coach_applications`) reste `pending` jusqu'à la décision d'un
+  admin (Admin → Demandes coach, et une ligne dans « À traiter »).
+  `decide_coach_application()` est la seule voie : accepter passe le profil
+  en `teacher` (et retire son propre coach), refuser garde un motif montré à
+  la personne, qui peut renvoyer des pièces.
+- Le choix « pro » à l'inscription n'est qu'une préférence d'écran
+  (`user_metadata.wants_coach`) : il ne donne aucun droit.
+- Les pièces sont **conservées** après la décision (preuve de la
+  vérification). Elles sont effacées par l'appli quand un admin supprime le
+  compte (Storage ne suit pas la cascade de la base).
 
 ### Notifications et abonnement d'agenda (Edge Functions)
 

@@ -620,6 +620,8 @@ function deleteAccountModal(id){
         ok.disabled = true;
         try{ if (Remote.client) await Remote.deleteUser(id); }
         catch(e){ ok.disabled = false; return toast(t("er.saveFailed"), "crit"); }
+        /* Pièces justificatives (carte pro, assurance) : Storage ne suit pas la cascade de la base. */
+        if (Remote.client) await Remote.deleteProDocs(id).catch(() => {});
         Store.forgetUser(id);
         audit("account_deleted", u.name + " (" + u.role + ")");
         Modal.close(); toast(t("ad.deleted", { name: u.name }), "good");

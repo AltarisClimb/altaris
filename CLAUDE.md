@@ -12,9 +12,12 @@ ALTARIS™ Pro Platform — climbing performance/training app. Vanilla JS split 
 npm test                              # node --test, all tests in tests/
 node --test tests/workload.test.js    # a single test file
 npm run serve                         # http://localhost:8080 (ES modules need HTTP; file:// won't work)
-scripts/test-db.sh                    # Supabase RLS tests against a throwaway local Postgres
+scripts/test-db.sh                    # Supabase RLS tests against a throwaway local Postgres (needs initdb/pg_ctl/psql on PATH)
 node scripts/build-seed.mjs           # regenerate supabase/seed.sql from src/domain/exercises.js
+node scripts/build-icons.mjs          # regenerate the transparent "any" PWA icons from the logo in src/ui/brand.js
 ```
+
+Views and actions have no unit tests; only `domain/`, `data.js`/`remote.js` sync logic, i18n, precache and CSP are covered under Node.
 
 CI (`.github/workflows/ci.yml`) runs all of the above on every push to `main` and every PR, plus `node --check` on each module and a check that `supabase/seed.sql` matches the exercise bank. CI is deliberately non-blocking (`continue-on-error` on each job): check the job results, not just the run's overall status.
 
@@ -24,6 +27,13 @@ The service worker caches the app shell; hard-refresh or unregister it when iter
 
 1. **Every file added under `src/` must be listed in `PRECACHE` in `sw.js`**, or offline mode breaks silently. `tests/precache.test.js` enforces this.
 2. **`data.js` and `domain/` must never import `views/` or `actions.js`.** That keeps business logic testable under Node. When the data layer needs a re-render it calls `requestRender()` from `bus.js`, which `main.js` wires to the real `render()` at boot.
+
+Also:
+- **Release version lives in three places**: `version` in `package.json`, `APP_VERSION` in `src/core.js`, `VERSION` in `sw.js` (the cache name). Bump all three together. Bumping `sw.js` is what makes clients refresh their cache.
+- **CSP** (`vercel.json`): `script-src 'self'`, so no inline scripts or `on*=` handlers (that's why `src/splash.js` is a separate classic script). A new external origin (Supabase project, CDN, API) must be added to the CSP. `tests/csp.test.js` checks that `SUPABASE_URL` from `config.js` is allowed.
+- Views build HTML strings for `innerHTML`, so every interpolated value goes through `esc()` from `src/core.js`. That file also holds the shared DOM, id and local-date helpers (`iso`, `addDays`, `weekStart`…: dates are local `yyyy-mm-dd` strings).
+- Migrations are timestamped (`YYYYMMDDhhmmss_name.sql`) and applied in order by `test-db.sh`, then `seed.sql`, then `supabase/tests/rls.sql`. `20260927000100_exercise_bank_v2.sql` is generated (see below).
+- Code comments and README are mostly in French.
 
 ## Architecture
 
@@ -54,7 +64,8 @@ Database roles are `admin`, `teacher`, `student`; the UI deliberately says Admin
 - Coach workspace: the inbox is filtered by climber (`View.inboxFor`); the planning tab opens on the coach's own agenda (`src/views/agenda.js`: week grid of the climbers' sessions plus the coach's availability = `call_slots`, click/drag to open or remove, month summary) before each climber's calendar; messaging is a chat layout with a conversation list per assigned climber and an emoji panel (`src/views/messages.js`).
 - Network: `profiles.region` (declared, never geolocated), `languages`, `directory_optin`; the reciprocal directory is the security-definer function `directory()` (first name + initial, role, region, languages only) — `domain/network.js`, `views/network.js`. `Remote.profiles()` falls back to older column sets when a migration is missing, so a late migration never blocks sign-in.
 - Glossary: `info("acwr")` from `src/ui/glossary.js` puts a “?” next to a technical term (texts `lx.<term>.t/.d/.ex`). Cards are never stored by the app: the profile button opens Stripe's portal (`billing-portal` creates the customer if needed). A finished session can be shared as a 1080×1350 image (`shareSession` in `views/recap.js`, Web Share sheet → Instagram).
-- An admin is a coach with extra powers: same tabs as a coach plus the admin ones, sees every climber, and can be a student's `teacher_id`.
+- An admin is a coach with extra powers: same tabs as a coach plus the admin ones, and can be a student's `teacher_id`. In the coach tabs, `Access.climbers()` returns only the admin's own climbers. The Admin tab still manages every account, through search (`View.acctQ`) rather than a full list. `Access.canSee` stays true for admins.
+- Becoming a coach: `coach_applications` + private bucket `pro-docs` (`<uuid>/…`, applicant + admins). A student uploads a pro card and an insurance certificate, watermarked on the device (`src/prodocs.js`: canvas, PDFs rendered by the vendored pdf.js `src/vendor/pdf.min.js` with `isEvalSupported: false`; pure layout/state logic in `domain/proapp.js`). Only the admin RPC `decide_coach_application()` changes the role. `user_metadata.wants_coach` (sign-up choice) only selects the gate screen (`views/pro.js`) and never grants anything. Files are kept after the decision and deleted client-side when an admin deletes the account. Supabase mode only.
 - `supabase/seed.sql` is generated — don't edit by hand.
 - `supabase/tests/auth_stub.sql` fakes Supabase's `auth` schema and roles for local tests only; never apply it to a real project.
 

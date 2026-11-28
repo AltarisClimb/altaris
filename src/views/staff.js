@@ -20,6 +20,8 @@ import { toReview } from "./review.js";
 import { toAnalyse, videoPanel } from "./videos.js";
 import { viewAgenda } from "./agenda.js";
 import { whereLine } from "./network.js";
+import { pendingCount, viewProRequests } from "./pro.js";
+import { pendingApplications } from "../domain/proapp.js";
 /* ================================================================
    18. COACH COMMAND CENTER
    ================================================================ */
@@ -177,15 +179,25 @@ function viewPlanning(me){
 /* ================================================================
    19. ADMIN CORE
    ================================================================ */
+/** Recherche de comptes (nom, e-mail), sans tenir compte des accents ni de la casse. */
+const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function matches(u, q){ const f = fold(q).trim(); return !!f && (fold(u.name).includes(f) || fold(u.email).includes(f)); }
+function searchBox(hint){
+  return '<label class="f noprint"><span class="lb">' + esc(t("ad.search")) + '</span>' +
+    '<span class="unit"><input class="inp" type="search" data-fk="acct-q" data-act-input="acct-q" autocomplete="off" value="' + esc(View.acctQ || "") + '" placeholder="' + esc(t("ad.searchPh")) + '">' +
+    '<span class="u">' + ic("search") + '</span></span>' + (hint ? '<span class="hint">' + esc(hint) + '</span>' : '') + '</label>';
+}
+
 function viewAccounts(){
-  const users = Store.list("users").sort((a,b) => a.role === b.role ? a.name.localeCompare(b.name) : (a.role === "admin" ? -1 : b.role === "admin" ? 1 : a.role === "coach" ? -1 : 1));
+  const everyone = Store.list("users");
+  const users = everyone.filter(u => matches(u, View.acctQ)).sort((a,b) => a.role === b.role ? a.name.localeCompare(b.name) : (a.role === "admin" ? -1 : b.role === "admin" ? 1 : a.role === "coach" ? -1 : 1));
   /* En mode Supabase, les comptes naissent à l'inscription : pas de création ni de démo ici. */
   const remote = !!Remote.client;
   const counts = { admin:0, coach:0, climber:0 };
-  users.forEach(u => counts[u.role]++);
+  everyone.forEach(u => counts[u.role]++);
   return '<div class="stack lg">' +
     '<div class="sec-head"><div><span class="eyebrow acc">' + esc(t("role.admin.portal")) + '</span>' +
-      '<h2>' + esc(t("ad.accounts")) + '</h2><p>' + esc(t("ad.stats")) + ' · ' + users.length + ' ' + esc(t("nav.accounts").toLowerCase()) + '</p></div>' +
+      '<h2>' + esc(t("ad.accounts")) + '</h2><p>' + esc(t("ad.stats")) + ' · ' + everyone.length + ' ' + esc(t("nav.accounts").toLowerCase()) + '</p></div>' +
       '<div class="row tight noprint"><button class="btn sm ghost" data-act="export-all">' + ic("dl") + esc(t("ad.exportAll")) + '</button>' +
       (remote ? '' : '<button class="btn sm pri" data-act="new-account">' + ic("plus") + esc(t("ad.newAccount")) + '</button>') + '</div></div>' +
     (remote ? '<div class="notice">' + ic("info") + '<span>' + esc(t("ad.remoteAccountsD")) + '</span></div>' : '') +
@@ -197,6 +209,10 @@ function viewAccounts(){
       kpi(t("nav.tests"), String(Store.list("assessments").filter(a => a.status === "complete").length), "", t("ts.history")) +
     '</div>' +
 
+    /* Pas de liste de tous les comptes : on cherche celui dont on a besoin. */
+    searchBox(t("ad.searchD")) +
+    (!fold(View.acctQ).trim() ? '' : !users.length
+      ? '<div class="panel"><div class="empty">' + ic("search") + '<div class="t">' + esc(t("ad.noMatch")) + '</div></div></div>' :
     '<div class="panel"><div class="tw"><table class="dt" style="min-width:720px"><thead><tr>' +
       '<th>' + esc(t("g.name")) + '</th><th>' + esc(t("ad.role")) + '</th><th>' + esc(t("ad.assignCoach")) + '</th>' +
       '<th>' + esc(t("ad.plan")) + '</th><th>' + esc(t("g.status")) + '</th><th></th></tr></thead><tbody>' +
@@ -214,7 +230,7 @@ function viewAccounts(){
             '<button class="btn xs ghost" data-act="acct-toggle" data-v="' + esc(u.id) + '">' + esc(u.status==="suspended"?t("ad.reactivate"):t("ad.suspend")) + '</button>' +
             (u.id !== (Session.user && Session.user.id) ? '<button class="btn xs ghost" data-act="acct-delete" data-v="' + esc(u.id) + '" title="' + esc(t("ad.delete")) + '" aria-label="' + esc(t("ad.delete")) + '" style="color:var(--crit)">' + ic("trash") + '</button>' : '') +
           '</span></td></tr>';
-      }).join("") + '</tbody></table></div></div>' +
+      }).join("") + '</tbody></table></div></div>') +
 
     '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("ad.subs")) + '</span>' +
       '<div class="notice">' + ic("info") + '<span>' + esc(t("ad.subsD")) + '</span></div></div>' +
@@ -230,10 +246,14 @@ function viewAccounts(){
 
 function viewPairings(){
   const coaches = Store.list("users").filter(u => isStaff(u) && u.status !== "suspended");
-  const climbers = Store.list("users").filter(u => u.role === "climber" && u.status !== "suspended");
+  const q = fold(View.acctQ).trim();
+  /* Par défaut, les grimpeurs sans coach (ceux qui attendent) ; la recherche trouve les autres. */
+  const climbers = Store.list("users").filter(u => u.role === "climber" && u.status !== "suspended" && (q ? matches(u, q) : !u.coachId))
+    .sort((a, b) => a.name.localeCompare(b.name));
   return '<div class="stack lg">' +
     '<div class="sec-head"><div><span class="eyebrow acc">' + esc(t("role.admin.portal")) + '</span>' +
       '<h2>' + esc(t("ad.pairings")) + '</h2><p>' + esc(t("ad.pairingsD")) + '</p></div></div>' +
+    searchBox(q ? "" : t("ad.pairUnassigned")) +
     (climbers.length ? '<div class="panel"><div class="tw"><table class="dt"><thead><tr>' +
       '<th>' + esc(t("role.climber")) + '</th><th>' + esc(t("pf.level")) + '</th><th>' + esc(t("ad.assignCoach")) + '</th></tr></thead><tbody>' +
       climbers.map(c => '<tr><td><span class="row tight nowrap"><span class="avatar sm">' + esc(initials(c.name)) + '</span>' +
@@ -243,7 +263,7 @@ function viewPairings(){
           '<option value="">' + esc(t("g.unassigned")) + '</option>' +
           coaches.map(k => '<option value="' + esc(k.id) + '"' + (c.coachId === k.id ? " selected" : "") + '>' + esc(k.name + (whereLine(k) ? " — " + whereLine(k) : "")) + '</option>').join("") +
         '</select></td></tr>').join("") + '</tbody></table></div></div>'
-      : '<div class="panel"><div class="empty">' + ic("users") + '<div class="t">' + esc(t("g.noData")) + '</div></div></div>') +
+      : '<div class="panel"><div class="empty">' + ic(q ? "search" : "check") + '<div class="t">' + esc(t(q ? "ad.noMatch" : "ad.allPaired")) + '</div></div></div>') +
   '</div>';
 }
 
@@ -314,6 +334,11 @@ function inboxItems(me){
   if (me.role === "admin") for (const r of Remote.requests || []){
     const c = Store.get("users", r.user_id);
     if (c) out.push({ sev: "msg", c, icon: "user", text: t("in.planReq", { plan: t("plan." + r.plan) }), act: "plan-req", v: r.id, btn: t("in.open") });
+  }
+  /* Admin : demandes pour devenir coach, pièces à vérifier. */
+  if (me.role === "admin" && pendingCount()) for (const a of pendingApplications(Remote.coachApps)){
+    const c = Store.get("users", a.user_id);
+    if (c) out.push({ sev: "msg", c, icon: "shield", text: t("in.proReq"), act: "admin-go", v: "coaches", btn: t("in.check") });
   }
   /* Visios réservées aujourd'hui avec ce coach. */
   const todayStr = new Date().toDateString();
@@ -464,14 +489,16 @@ function recentFeed(only){
 /* ================================================================
    18c. ADMIN — comptes, duos, paramètres, audit sous un seul onglet
    ================================================================ */
-const ADMIN_TABS = [["accounts", "nav.accounts"], ["pairings", "nav.pairings"], ["params", "nav.params"], ["audit", "nav.audit"]];
+const ADMIN_TABS = [["coaches", "nav.proReq"], ["accounts", "nav.accounts"], ["pairings", "nav.pairings"], ["params", "nav.params"], ["audit", "nav.audit"]];
 function viewAdmin(){
-  const cur = ADMIN_TABS.some(x => x[0] === View.adminTab) ? View.adminTab : "accounts";
-  const inner = cur === "pairings" ? viewPairings() : cur === "params" ? viewParams() : cur === "audit" ? viewAudit() : viewAccounts();
+  /* Des demandes de coach attendent : on ouvre dessus. */
+  const cur = ADMIN_TABS.some(x => x[0] === View.adminTab) ? View.adminTab : pendingCount() ? "coaches" : "accounts";
+  const inner = cur === "coaches" ? viewProRequests() : cur === "pairings" ? viewPairings() : cur === "params" ? viewParams() : cur === "audit" ? viewAudit() : viewAccounts();
+  const n = pendingCount();
   return '<div class="stack lg">' +
     '<div class="seg noprint" role="tablist">' + ADMIN_TABS.map(([id, key]) =>
       '<button role="tab" aria-selected="' + (cur === id) + '" class="' + (cur === id ? "on" : "") + '" data-act="admin-tab" data-v="' + id + '">' +
-        esc(t(key)) + '</button>').join("") + '</div>' +
+        esc(t(key)) + (id === "coaches" && n ? ' <span class="in-badge msg">' + n + '</span>' : '') + '</button>').join("") + '</div>' +
     inner +
   '</div>';
 }

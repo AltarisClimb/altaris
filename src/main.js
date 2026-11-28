@@ -11,6 +11,8 @@ import { viewExercises, viewProfile } from "./views/library.js";
 import { bindMessages, viewMessages } from "./views/messages.js";
 import { bindAgenda } from "./views/agenda.js";
 import { viewOnboarding } from "./views/onboarding.js";
+import { proGateActive, viewProGate } from "./views/pro.js";
+import { bindProDocs } from "./prodocs.js";
 import { TABS, View, legalFooter, tabAllowed, tabsBar, topbar, watermark } from "./views/shell.js";
 import { viewAdmin, viewAthleteFile, viewFleet, viewInbox, viewPlanning } from "./views/staff.js";
 import { bindTimer, updateLiveMetric, viewTests } from "./views/testing.js";
@@ -36,6 +38,8 @@ function body(){
   if (Remote.recovery) return viewSetPassword();
   const me = Session.live();
   if (!me) return viewAuth();
+  /* Inscrit comme coach : vérification des pièces avant (ou au lieu de) l'espace grimpeur. */
+  if (proGateActive(me) && !View.onb) return viewProGate(me);
   if (me.role === "climber" && View.onb) return viewOnboarding();
   if (View.hang) return viewHang();                                  // minuteur de suspension : par-dessus tout
   if (View.player) return viewPlayer();                              // séance guidée : plein écran, sans onglets
@@ -83,6 +87,7 @@ function render(){
   bindCallTimer();
   bindMessages();
   bindAgenda(Session.live());
+  bindProDocs(app);
 }
 
 /* Le bus relie la couche de données au rendu sans créer de cycle. */
