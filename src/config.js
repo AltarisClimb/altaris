@@ -30,7 +30,8 @@ const PLAN_PRICES = {
    reste une information vide ci-dessous. */
 const TERMS_VERSION = "2026-12-27-projet";
 const LEGAL_DRAFT = true;
-/* Âge minimum déclaré à l'inscription. Proposition à confirmer (voir README §7). */
+/* Âge minimum déclaré à l'inscription : 18 ans, décidé le 27/12/2026. Le baisser demande
+   d'abord un parcours d'accord des parents (voir README §7). */
 const MIN_AGE = 18;
 
 /* Vide = « [À compléter : …] » surligné dans les pages. Une valeur est un texte, ou

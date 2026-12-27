@@ -361,7 +361,7 @@ Rappel des points signalés lors de la livraison :
 - [ ] Les messages d'alerte douleur envoyés au coach restent dans la messagerie après un retrait de consentement
 - [ ] Politique de conservation et de suppression des données (durées à fixer dans `LEGAL_INFO`, puis purges automatiques à écrire)
 - [ ] Compléter `LEGAL_INFO` et faire relire les pages légales par un professionnel du droit
-- [ ] Confirmer l'âge minimum (`MIN_AGE`, 18 ans proposé) : en dessous de 18 ans il faut l'accord des parents pour l'abonnement et, avant 15 ans, pour les données
+- [x] Âge minimum : 18 ans (`MIN_AGE`), décidé le 27/12/2026. Le baisser demanderait un parcours à part : en dessous de 18 ans il faut l'accord des parents pour l'abonnement et, avant 15 ans, pour les données
 - [ ] Rétractation en ligne (« Renoncer au contrat ici »), résiliation en ligne et demande de démarrage immédiat avant paiement : annoncées dans les conditions, pas encore dans l'application
 - [ ] Rappel par e-mail avant le renouvellement d'un abonnement annuel
 - [ ] Faire accepter les conditions aux comptes déjà créés ou invités
