@@ -333,10 +333,11 @@ function viewProfile(me){
 
     contractSection() +
 
-    /* Carte bancaire : enregistrée chez Stripe (portail sécurisé), jamais dans l'application. */
-    (me.role === "climber" && Remote.client ? '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("pay.title")) + '</span>' +
-      '<p class="small muted">' + esc(t("pay.d")) + '</p>' +
-      '<div class="row tight noprint"><button class="btn sm" data-act="billing-portal">' + ic("lock") + esc(t("pay.manage")) + '</button></div></div>' : '') +
+    /* Carte bancaire : enregistrée chez Stripe (portail sécurisé), jamais dans l'application.
+       Aussi pour un grimpeur devenu coach : son abonnement continue tant qu'il ne le résilie pas. */
+    ((me.role === "climber" || me.hasBilling) && Remote.client ? '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("pay.title")) + '</span>' +
+      '<p class="small muted">' + esc(t(me.role === "climber" ? "pay.d" : "pay.staff")) + '</p>' +
+      '<div class="row tight noprint"><button class="btn sm" data-act="billing-portal">' + ic("lock") + esc(t(me.role === "climber" ? "pay.manage" : "da.manageSub")) + '</button></div></div>' : '') +
 
     proProfileSection(me) +
     networkSection(me) +
@@ -373,7 +374,10 @@ function viewProfile(me){
     '</div>' : '') +
 
     '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("pf.privacy")) + '</span>' +
-      '<div class="notice">' + ic("lock") + '<span><b>' + esc(t("lg.honest")) + '</b><br>' + esc(t("lg.honestD")) + '</span></div></div>' +
+      '<div class="notice">' + ic("lock") + '<span><b>' + esc(t("lg.honest")) + '</b><br>' + esc(t("lg.honestD")) + '</span></div>' +
+      '<p class="small muted">' + esc(t(Remote.client ? "da.intro" : "da.introLocal")) + '</p>' +
+      '<div class="row tight noprint"><button class="btn sm ghost" data-act="export-mine">' + ic("dl") + esc(t("pf.exportMine")) + '</button>' +
+        '<button class="btn sm danger" data-act="delete-me">' + ic("trash") + esc(t("da.title")) + '</button></div></div>' +
   '</div>';
 }
 function rw(k, v){

@@ -230,6 +230,31 @@ test("fin d'un ancien abonnement : ne ferme pas celui qui l'a remplacé", async 
   assert.equal(me().plan, "premium"); assert.equal(me().subscription_status, "active");
 });
 
+test("compte supprimé avant l'événement de Stripe : la fin est notée, sans lien vers un compte disparu", async () => {
+  await subscribe();
+  Object.assign(S.subs.sub_1, { status: "canceled", ended_at: now() });
+  order().user_id = null; db.profiles = [];              // ce que fait la suppression du compte
+  assert.equal((await event("customer.subscription.deleted", S.subs.sub_1)).status, 200);
+  assert.equal(order().status, "canceled"); assert.ok(order().ends_at);
+  /* Abonnement plus ancien que les contrats : user_id viserait un profil absent (clé étrangère). */
+  db.subscription_orders = [];
+  assert.equal((await event("customer.subscription.deleted", S.subs.sub_1)).status, 200);
+  assert.equal(order().user_id, null);
+});
+
+test("webhook : le statut suit l'abonnement d'un grimpeur devenu coach, sans toucher son rôle", async () => {
+  Object.assign(me(), { role: "teacher", plan: "standard", trial_ends_at: null, subscription_status: "active", stripe_customer_id: "cus_1" });
+  const other = { id: OTHER, role: "student", plan: "premium", subscription_status: "active" };
+  db.profiles.push(other);
+  const sub = S.subs.sub_1 = { id: "sub_1", customer: "cus_1", status: "canceled", created: now() - 86400, ended_at: now(), metadata: { user_id: ME }, items: { data: [{ price: price("price_std") }] } };
+  assert.equal((await event("customer.subscription.deleted", sub)).status, 200);
+  assert.equal(me().subscription_status, "canceled");
+  assert.equal(me().role, "teacher");
+  assert.equal(me().plan, "trial", "redevenu grimpeur, il n'a plus la formule payante");
+  assert.ok(me().trial_ends_at);
+  assert.deepEqual([other.plan, other.subscription_status], ["premium", "active"]);
+});
+
 test("rappel annuel : une fois, avec le prix à venir ; pas si résilié, mensuel ou trop tôt", async () => {
   await subscribe({ plan: "standard", period: "year" }); mails = [];
   const item = S.subs.sub_1.items.data[0];

@@ -74,3 +74,20 @@ export function planFromSubscription(sub, prices) {
   const waiting = !!sub && sub.status === "trialing" && !!sub.metadata && sub.metadata.start_now === "0";
   return { plan: live && plan ? plan : "trial", status: (sub && sub.status) || "canceled", ended: !live || !plan, ...(waiting ? { waiting } : {}) };
 }
+
+/**
+ * Columns of `profiles` that follow a subscription (same for a climber and a former climber).
+ * While `waiting`, the plan stays as it is: it opens when the 14 days are over.
+ */
+export function subscriptionPatch(sub, prices, now) {
+  const r = planFromSubscription(sub, prices);
+  return {
+    subscription_status: r.status, stripe_customer_id: sub.customer,
+    ...(r.waiting ? {} : { plan: r.plan, trial_ends_at: r.ended ? new Date(now || Date.now()).toISOString() : null }),
+  };
+}
+
+/** Who may open the billing portal: climbers, and anyone who already is a Stripe customer. */
+export function portalAllowed(profile) {
+  return !!profile && (profile.role === "student" || !!profile.stripe_customer_id);
+}

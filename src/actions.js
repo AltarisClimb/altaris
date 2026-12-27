@@ -13,7 +13,7 @@ import { Remote } from "./remote.js";
 import { fmtDate, fmtNum, t } from "./i18n/index.js";
 import { render, renderDebounced } from "./main.js";
 import { openContract, stuckModal } from "./views/contract.js";
-import { accountEditModal, availModal, blockEditor, calendarSubscribeModal, copyWeekModal, deleteAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent } from "./modals.js";
+import { accountEditModal, availModal, blockEditor, calendarSubscribeModal, copyWeekModal, deleteAccountModal, deleteMyAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent } from "./modals.js";
 import { purgeDemo, seedDemo } from "./seed.js";
 import { needField, toast } from "./ui/feedback.js";
 import { askPin, newAccountModal, remoteForgot, remoteSetPassword, remoteSignIn, resendFromLogin } from "./views/auth.js";
@@ -182,6 +182,7 @@ const ACTIONS = {
     toast(t("cal.exported", { n: list.length }), "good");
   },
   "export-mine": () => saveFile("altaris-" + (Session.live()||{}).name + "-" + today() + ".json", JSON.stringify(exportPayload("mine"), null, 2)),
+  "delete-me": () => deleteMyAccountModal(),
   "profile-edit": () => profileEditModal(),
   "acct-edit": (v) => accountEditModal(v),
   "acct-delete": (v) => deleteAccountModal(v),

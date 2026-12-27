@@ -218,8 +218,49 @@ dessus ; seul ce JPEG part, dans le bucket privé `pro-docs`
 - Le choix « pro » à l'inscription n'est qu'une préférence d'écran
   (`user_metadata.wants_coach`) : il ne donne aucun droit.
 - Les pièces sont **conservées** après la décision (preuve de la
-  vérification). Elles sont effacées par l'appli quand un admin supprime le
-  compte (Storage ne suit pas la cascade de la base).
+  vérification). Elles sont effacées quand un admin, ou la personne elle-même,
+  supprime le compte (Storage ne suit pas la cascade de la base).
+
+### Supprimer son compte
+
+Chacun peut supprimer son propre compte (Profil → Confidentialité & données).
+L'Edge Function `delete-account` fait tout, dans cet ordre :
+
+1. refus si la personne est le dernier admin actif, ou si un abonnement Stripe
+   se renouvelle encore (l'appli renvoie vers l'espace de facturation). Un
+   abonnement déjà résilié mais pas encore terminé est arrêté tout de suite ;
+2. fichiers de `media` et `pro-docs`, par l'API Storage ;
+3. `delete_my_account()` (migration `20261013000000`) : le compte de
+   l'appelant, jamais un autre. Elle refait les vérifications et refuse tant
+   qu'il reste un fichier.
+
+Mise en place : appliquer la migration, puis
+
+```bash
+npx supabase functions deploy delete-account
+```
+
+**Suppression par un admin** (onglet Admin) : l'Edge Function
+`admin-delete-user` suit les mêmes étapes (code commun : `_shared/account.js`
+et `_shared/deletion.ts`), avec `admin_delete_user()` à la fin. Deux
+différences : un admin ne peut pas supprimer son propre compte par cette voie,
+et un abonnement en cours ne bloque pas, il est **résilié immédiatement** chez
+Stripe, sans remboursement automatique (la fenêtre de confirmation le dit ; un
+remboursement se fait à la main dans Stripe). Appelée directement,
+`admin_delete_user()` refuse tant qu'il reste un fichier ou un abonnement.
+
+Mise en place : migration `20261015000000_admin_delete_files_billing.sql`,
+puis la fonction, puis l'appli. Entre la migration et la mise à jour de
+l'appli, l'ancienne version refuse de supprimer un compte qui a des fichiers.
+
+```bash
+npx supabase functions deploy admin-delete-user
+```
+
+Avec Stripe, le secret `STRIPE_SECRET_KEY` (voir « Abonnement en ligne ») est
+nécessaire aux deux fonctions : sans lui, un compte déjà client de Stripe ne
+peut pas être supprimé. La fiche client et les factures restent chez Stripe : à traiter
+dans la politique de conservation (§7).
 
 ### Notifications et abonnement d'agenda (Edge Functions)
 
@@ -398,6 +439,12 @@ la case, une rétractation, une résiliation, et un renouvellement annuel avec u
   moment après le renouvellement et se faire rembourser : à traiter à la main.
 - La règle du rappel ne vise pas clairement les abonnements mensuels, dont la
   durée est trop courte pour la fenêtre légale : à confirmer.
+
+Un grimpeur accepté comme coach garde son abonnement tant qu'il ne le résilie
+pas : `billing-portal` s'ouvre à toute personne déjà cliente de Stripe
+(Profil → Moyen de paiement), et `stripe-webhook` suit l'abonnement quel que
+soit le rôle. `checkout` reste réservé aux grimpeurs. Ces trois fonctions
+n'ont pas besoin des clés de notification (VAPID).
 
 ### Relances (série en jeu, e-mail du lundi)
 

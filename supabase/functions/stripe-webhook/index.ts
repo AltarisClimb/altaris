@@ -6,7 +6,7 @@
 // Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_STANDARD[_YEAR], STRIPE_PRICE_PREMIUM[_YEAR],
 // BREVO_API_KEY, MAIL_FROM, SITE_URL, SELLER_IDENTITY.
 import { admin, prices, sendConfirmation, stripe, syncSubscription } from "../_shared/contract-server.ts";
-import { planFromSubscription, verifySignature } from "../_shared/stripe.js";
+import { planFromSubscription, subscriptionPatch, verifySignature } from "../_shared/stripe.js";
 
 async function apply(sub: any) {
   let userId = sub.metadata?.user_id;
@@ -18,17 +18,18 @@ async function apply(sub: any) {
   // Always read the current state from Stripe (events can arrive out of order).
   const cur = await stripe("GET", "subscriptions/" + sub.id);
   const r = planFromSubscription(cur, prices);
-  const patch: Record<string, unknown> = { subscription_status: r.status, stripe_customer_id: cur.customer };
-  // Ordered without asking for an immediate start: the plan opens when the 14 days are over.
-  if (!r.waiting) { patch.plan = r.plan; patch.trial_ends_at = r.ended ? new Date().toISOString() : null; }
   // A late event about an old subscription must not close the one that replaced it.
   const { data: other } = r.ended ? await admin.from("subscription_orders").select("id").eq("user_id", userId)
     .neq("stripe_subscription_id", cur.id).in("status", ["active", "trialing", "past_due"]).limit(1) : { data: null };
   if (!other?.length) {
-    const { error } = await admin.from("profiles").update(patch).eq("id", userId);
+    const { error } = await admin.from("profiles").update(subscriptionPatch(cur, prices)).eq("id", userId);
     if (error) throw error;
   }
-  const order = await syncSubscription(cur, userId);
+  // Deleting an account cancels its subscription, and this event may arrive once the
+  // account is gone: the contract is then kept without a link to it.
+  const { data: person, error: failed } = await admin.from("profiles").select("id").eq("id", userId).maybeSingle();
+  if (failed) throw failed;
+  const order = await syncSubscription(cur, person ? userId : null);
   if (order && order.start_now !== null) await sendConfirmation(order);
 }
 

@@ -89,7 +89,7 @@ ALTARIS is a climbing training app: programmes and sessions, physical tests, tra
 - You must be **{minAge} or older**.
 - Give accurate information and keep your password secret. An account is personal.
 - Tell us quickly at {email} if someone else is using your account.
-- You can ask us to delete your account at any time, at {email}. Deleting an account does not replace cancelling a current subscription: see section 8.
+- You can delete your account at any time in your profile, under “Privacy & data”, or ask us at {email}. If your subscription still renews, cancel it first: see section 8. If it is already cancelled, it ends with the account and the remaining time is lost.
 
 ## 4. Coaches
 A coach account is opened only after an administrator has checked a professional sports instructor card and a valid insurance certificate. Coaches agree to tell us about any change and to use their climbers' data only to coach them.

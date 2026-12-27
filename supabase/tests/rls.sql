@@ -578,6 +578,154 @@ select t.ok('the evidence outlives the account, without a link to it',
   (select count(*) from subscription_orders where user_id is null) = 4 and (select count(*) from subscription_notices where user_id is null) = 4);
 delete from subscription_notices; delete from subscription_orders;
 
+-- ================= an admin deleting an account: files and subscription first
+-- E1: climber with files, a booked call and a running subscription. E2: coach of E3.
+\set E1 '''00000000-0000-0000-0000-000000000e01'''
+\set E2 '''00000000-0000-0000-0000-000000000e02'''
+\set E3 '''00000000-0000-0000-0000-000000000e03'''
+insert into auth.users (id, email) values (:E1, 'e1@x'), (:E2, 'e2@x'), (:E3, 'e3@x');
+update profiles set role = 'teacher' where id = :E2;
+update profiles set teacher_id = :E2 where id in (:E1, :E3);
+update profiles set stripe_customer_id = 'cus_e1', subscription_status = 'active' where id = :E1;
+insert into call_slots (coach_id, starts_at, booked_by, booked_at) values (:E2, now() + interval '2 hours', :E1, now());
+insert into storage.objects (bucket_id, name, owner) values
+  ('media', '00000000-0000-0000-0000-000000000e01/clip.mp4', :E1),
+  ('pro-docs', '00000000-0000-0000-0000-000000000e01/card.jpg', :E1),
+  ('media', '00000000-0000-0000-0000-000000000e03/clip.mp4', :E3),
+  ('media', '00000000-0000-0000-0000-000000000e03/voice.webm', :E2),
+  ('exercise-media', 'x/e2-demo.mp4', :E2);
+
+select t.as(:A); set role authenticated;
+select t.ok('an admin lists the files of an account, in every bucket', (select count(*) from account_storage_files(:E1)) = 2);
+select t.ok('for a coach: the voice notes they recorded, not the clips nor the demos', (select count(*) from account_storage_files(:E2)) = 1
+  and (select path from account_storage_files(:E2)) like '%e03/voice.webm');
+select t.ok('nothing blocks an admin deleting someone else, even subscribed', admin_deletion_block(:E1) is null);
+select t.ok('their own account does not go this way', admin_deletion_block(:A) = 'self');
+select t.ok('an unknown account is reported', admin_deletion_block('00000000-0000-0000-0000-00000000dead') = 'not_found');
+select t.err('called directly, a running subscription blocks it', 'select admin_delete_user(' || quote_literal(:E1) || ')');
+reset role; select t.as(null);
+update profiles set subscription_status = 'canceled' where id = :E1;   -- what the Edge Function does
+select t.as(:A); set role authenticated;
+select t.err('and so do files left in Storage', 'select admin_delete_user(' || quote_literal(:E1) || ')');
+reset role;
+select t.ok('a refused admin deletion leaves the account in place', exists (select 1 from auth.users where id = :E1));
+
+select t.as(:E2); set role authenticated;
+select t.ok('a coach cannot list the files of their climber this way', (select count(*) from account_storage_files(:E3)) = 0);
+select t.ok('they can list their own', (select count(*) from account_storage_files(:E2)) = 1);
+select t.ok('a coach is told they may not delete an account', admin_deletion_block(:E3) = 'forbidden');
+reset role;
+select t.as(:E1); set role authenticated;
+select t.ok('a climber cannot list the files of others', (select count(*) from account_storage_files(:E3)) = 0);
+select t.ok('nor delete another account', admin_deletion_block(:E3) = 'forbidden');
+reset role; select t.as(null);
+delete from storage.objects where name like '00000000-0000-0000-0000-000000000e01/%';
+select t.as(:A); set role authenticated;
+select admin_delete_user(:E1);
+reset role; select t.as(null);
+select t.ok('once settled, the admin deletes the account, and the call they booked is freed',
+  not exists (select 1 from auth.users where id = :E1) and (select booked_by is null from call_slots where coach_id = :E2));
+delete from storage.objects where name like '%e03/voice.webm';
+select t.as(:A); set role authenticated;
+select admin_delete_user(:E2);
+reset role; select t.as(null);
+select t.ok('a coach deleted by an admin: their climber stays, with their files', not exists (select 1 from profiles where id = :E2)
+  and (select teacher_id is null from profiles where id = :E3)
+  and exists (select 1 from storage.objects where name like '%e03/clip.mp4'));
+
+-- ================= deleting one's own account
+-- D1: climber of D2, with data, files and a subscription. D2: coach. D3: other climber of D2.
+-- D4: second admin, coaching D5.
+\set D1 '''00000000-0000-0000-0000-0000000009d1'''
+\set D2 '''00000000-0000-0000-0000-0000000009d2'''
+\set D3 '''00000000-0000-0000-0000-0000000009d3'''
+\set D4 '''00000000-0000-0000-0000-0000000009d4'''
+\set D5 '''00000000-0000-0000-0000-0000000009d5'''
+insert into auth.users (id, email) values (:D1, 'd1@x'), (:D2, 'd2@x'), (:D3, 'd3@x'), (:D4, 'd4@x'), (:D5, 'd5@x');
+update profiles set role = 'teacher' where id = :D2;
+update profiles set role = 'admin' where id = :D4;
+update profiles set teacher_id = :D2, plan = 'premium', health_consent_at = now() where id in (:D1, :D3);
+update profiles set teacher_id = :D4 where id = :D5;
+insert into athlete_docs (col, id, athlete_id, data, updated_by) values
+  ('sessions', 's-d1', :D1, '{}', :D2), ('pain', 'p-d1', :D1, '{}', :D1), ('sessions', 's-d3', :D3, '{}', :D2);
+-- The server stamps the sender of a message, hence one insert per person.
+select t.as(:D1); insert into messages (athlete_id, body) values (:D1, 'hello');
+select t.as(:D2); insert into messages (athlete_id, body) values (:D3, 'from the coach');
+select t.as(:D3); insert into messages (athlete_id, body) values (:D3, 'from the climber');
+select t.as(null);
+insert into exercises (author_id, visibility, title) values (:D2, 'library', '{"fr":"D2 exercise"}');
+insert into call_slots (coach_id, starts_at, booked_by, booked_at) values (:D4, now() + interval '2 hours', :D1, now());
+insert into storage.objects (bucket_id, name, owner) values
+  ('media', '00000000-0000-0000-0000-0000000009d1/clip.mp4', :D1),
+  ('media', '00000000-0000-0000-0000-0000000009d1/voice.webm', :D2),
+  ('pro-docs', '00000000-0000-0000-0000-0000000009d1/card.jpg', :D1),
+  ('media', '00000000-0000-0000-0000-0000000009d3/clip.mp4', :D3),
+  ('media', '00000000-0000-0000-0000-0000000009d3/voice.webm', :D2),
+  ('exercise-media', 'x/d2-demo.mp4', :D2);
+create table t.before as select (select count(*) from auth.users) as users, (select count(*) from athlete_docs) as docs;
+
+select t.as(:D1); set role authenticated;
+select t.ok('a climber lists all their files: clip, voice note received, coach document', (select count(*) from my_storage_files()) = 3
+  and not exists (select 1 from my_storage_files() where path not like '00000000-0000-0000-0000-0000000009d1/%'));
+select t.err('no deletion while files remain in Storage', 'select delete_my_account()');
+select t.err('there is no way to name another account', 'select delete_my_account(' || quote_literal(:D3) || ')');
+select t.err('a climber still cannot use the admin deletion', 'select admin_delete_user(' || quote_literal(:D1) || ')');
+reset role; select t.as(null);
+delete from storage.objects where name like '00000000-0000-0000-0000-0000000009d1/%';   -- what the Edge Function does
+update profiles set subscription_status = 'active' where id = :D1;
+select t.as(:D1); set role authenticated;
+select t.ok('a running subscription blocks the deletion', account_deletion_block() = 'subscription');
+select t.err('and the server refuses it', 'select delete_my_account()');
+reset role; select t.as(null);
+update profiles set subscription_status = 'past_due' where id = :D1;
+select t.as(:D1); set role authenticated;
+select t.err('an unpaid subscription blocks it too', 'select delete_my_account()');
+reset role; select t.as(null);
+select t.ok('a refused deletion leaves everything in place', (select count(*) from auth.users) = (select users from t.before)
+  and (select count(*) from athlete_docs) = (select docs from t.before));
+update profiles set subscription_status = 'canceled' where id = :D1;
+select t.as(:D1); set role authenticated;
+select t.ok('once cancelled, nothing blocks it', account_deletion_block() is null);
+select delete_my_account();
+reset role; select t.as(null);
+select t.ok('the climber deleted their own account, and only that one', not exists (select 1 from auth.users where id = :D1)
+  and not exists (select 1 from profiles where id = :D1) and (select count(*) from auth.users) = (select users - 1 from t.before));
+select t.ok('their sessions, pain log and messages are gone, not those of others', not exists (select 1 from athlete_docs where athlete_id = :D1)
+  and not exists (select 1 from messages where athlete_id = :D1) and (select count(*) from athlete_docs) = (select docs - 2 from t.before));
+select t.ok('a call booked for the same day is freed', (select booked_by is null and booked_at is null from call_slots where coach_id = :D4));
+
+select t.as(:D2); set role authenticated;
+select t.ok('a coach lists the voice notes they recorded, not the climbers'' clips nor the demos', (select count(*) from my_storage_files()) = 1
+  and (select path from my_storage_files()) like '%9d3/voice.webm');
+reset role; select t.as(null);
+delete from storage.objects where name like '%9d3/voice.webm';
+select t.as(:D2); set role authenticated;
+select delete_my_account();
+reset role; select t.as(null);
+select t.ok('a coach deleted their account: their climber stays, without a coach', not exists (select 1 from profiles where id = :D2)
+  and (select teacher_id is null and role = 'student' from profiles where id = :D3));
+select t.ok('the climber keeps their sessions and messages, the coach''s messages go', (select count(*) from athlete_docs where athlete_id = :D3) = 1
+  and (select count(*) from messages where athlete_id = :D3) = 1);
+select t.ok('the coach''s exercises stay in the library, without an author', (select author_id is null from exercises where title ->> 'fr' = 'D2 exercise'));
+
+select t.as(:D4); set role authenticated;
+select delete_my_account();
+reset role; select t.as(null);
+select t.ok('an admin can leave while another active admin remains', not exists (select 1 from profiles where id = :D4)
+  and (select teacher_id is null from profiles where id = :D5));
+select t.as(:A); set role authenticated;
+select t.ok('the last admin is told why', account_deletion_block() = 'last_admin');
+select t.err('the last admin cannot delete their account', 'select delete_my_account()');
+reset role; select t.as(null);
+update profiles set role = 'admin', status = 'suspended' where id = :D5;
+select t.as(:A); set role authenticated;
+select t.err('a suspended admin does not count as another admin', 'select delete_my_account()');
+reset role; select t.as(null);
+select t.ok('the last admin is still there', exists (select 1 from auth.users where id = :A));
+set role authenticated;
+select t.err('without a signed-in user, nothing is deleted', 'select delete_my_account()');
+reset role;
+
 -- ================= anon
 select t.as(null); set role anon;
 select t.err('anon cannot use the directory', 'select count(*) from directory()');
@@ -592,4 +740,8 @@ select t.err('anon cannot read terms acceptances', 'select count(*) from terms_a
 select t.err('anon cannot read contracts', 'select count(*) from subscription_orders');
 select t.err('anon cannot read declarations', 'select count(*) from subscription_notices');
 select t.err('anon cannot declare anything', 'select give_notice(gen_random_uuid(), ''cancellation'', ''X'', ''x@x.fr'')');
+select t.err('anon cannot delete an account', 'select delete_my_account()');
+select t.err('anon cannot list files', 'select count(*) from my_storage_files()');
+select t.err('nor those of an account', 'select count(*) from account_storage_files(' || quote_literal(:S1) || ')');
+select t.err('anon cannot ask whether an account can be deleted', 'select admin_deletion_block(' || quote_literal(:S1) || ')');
 reset role;

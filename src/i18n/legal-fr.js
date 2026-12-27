@@ -92,7 +92,7 @@ ALTARIS est une application d'entraînement à l'escalade : programmes et séanc
 - Vous devez avoir **{minAge} ans ou plus**.
 - Donnez des informations exactes et gardez votre mot de passe secret. Un compte est personnel.
 - Prévenez-nous vite à {email} si quelqu'un d'autre utilise votre compte.
-- Vous pouvez demander la suppression de votre compte à tout moment, à {email}. Supprimer un compte ne remplace pas la résiliation d'un abonnement en cours : voir l'article 8.
+- Vous pouvez supprimer votre compte à tout moment dans votre profil, « Confidentialité & données », ou le demander à {email}. Si votre abonnement se renouvelle encore, résiliez-le d'abord : voir l'article 8. S'il est déjà résilié, il s'arrête avec le compte et la période restante est perdue.
 
 ## 4. Coachs
 Un compte coach n'est ouvert qu'après vérification, par un administrateur, d'une carte professionnelle d'éducateur sportif et d'une attestation d'assurance en cours de validité. Le coach s'engage à nous signaler tout changement et à n'utiliser les données de ses grimpeurs que pour les accompagner.
