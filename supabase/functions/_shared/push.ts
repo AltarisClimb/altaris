@@ -69,8 +69,3 @@ export function dayLabel(date: string, lang: "fr" | "en"): string {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === "en" ? "en-US" : "fr-FR",
     { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 }
-
-export const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};

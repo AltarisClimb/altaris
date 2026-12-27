@@ -330,10 +330,11 @@ function viewProfile(me){
       '</div>';
     })() : '') +
 
-    /* Carte bancaire : enregistrée chez Stripe (portail sécurisé), jamais dans l'application. */
-    (me.role === "climber" && Remote.client ? '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("pay.title")) + '</span>' +
-      '<p class="small muted">' + esc(t("pay.d")) + '</p>' +
-      '<div class="row tight noprint"><button class="btn sm" data-act="billing-portal">' + ic("lock") + esc(t("pay.manage")) + '</button></div></div>' : '') +
+    /* Carte bancaire : enregistrée chez Stripe (portail sécurisé), jamais dans l'application.
+       Aussi pour un grimpeur devenu coach : son abonnement continue tant qu'il ne le résilie pas. */
+    ((me.role === "climber" || me.hasBilling) && Remote.client ? '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("pay.title")) + '</span>' +
+      '<p class="small muted">' + esc(t(me.role === "climber" ? "pay.d" : "pay.staff")) + '</p>' +
+      '<div class="row tight noprint"><button class="btn sm" data-act="billing-portal">' + ic("lock") + esc(t(me.role === "climber" ? "pay.manage" : "da.manageSub")) + '</button></div></div>' : '') +
 
     proProfileSection(me) +
     networkSection(me) +

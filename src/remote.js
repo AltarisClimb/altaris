@@ -48,6 +48,7 @@ function fromProfile(p){
     plan: p.plan || "trial",
     trialEndsAt: p.trial_ends_at ? Date.parse(p.trial_ends_at) : null,
     subscriptionStatus: p.subscription_status || null,
+    hasBilling: !!p.stripe_customer_id,          // client Stripe : peut ouvrir l'espace de facturation
     weeklyEmail: p.weekly_email !== false,
     region: p.region || null,
     languages: Array.isArray(p.languages) ? p.languages : [],
@@ -132,8 +133,8 @@ const Remote = {
     const base = "id, email, full_name, role, status, teacher_id, created_at, health_consent_at, timezone, lang, last_seen_at, plan, trial_ends_at";
     /* Colonnes récentes absentes (migration pas encore appliquée) : on ne bloque pas
        la connexion pour autant, on relit avec un jeu de colonnes plus ancien. */
-    const sets = [base + ", subscription_status, weekly_email, region, languages, directory_optin",
-                  base + ", subscription_status, weekly_email", base];
+    const sets = [base + ", subscription_status, stripe_customer_id, weekly_email, region, languages, directory_optin",
+                  base + ", subscription_status, stripe_customer_id, weekly_email", base];
     let data, error;
     for (const cols of sets){
       ({ data, error } = await this.client.from("profiles").select(cols));
@@ -254,12 +255,6 @@ const Remote = {
     const { error } = await this.client.rpc("decide_coach_application", { app: id, approve: !!approve, why: reason || null });
     if (error) throw error;
     await this.loadCoachApps();
-  },
-  /** Avant de supprimer un compte : ses pièces (Storage ne suit pas la cascade de la base). */
-  async deleteProDocs(userId){
-    const { data, error } = await this.client.storage.from("pro-docs").list(userId, { limit: 100 });
-    if (error || !data || !data.length) return;
-    await this.client.storage.from("pro-docs").remove(data.map(f => userId + "/" + f.name));
   },
   /** Inscrit comme pro, pièces pas encore envoyées ou en attente (métadonnées du compte :
    *  seulement l'écran à montrer, jamais un droit — le rôle ne change qu'à la décision d'un admin). */
@@ -494,17 +489,17 @@ const Remote = {
     if (error) throw error;
   },
 
-  /** Suppression définitive d'un compte (admin uniquement, vérifié par le serveur). */
+  /** Suppression du compte de quelqu'un d'autre par un admin (Edge Function admin-delete-user,
+   *  droits vérifiés par le serveur). Un abonnement en cours est résilié : renvoie combien. */
   async deleteUser(id){
-    const { error } = await this.client.rpc("admin_delete_user", { target: id });
-    if (error) throw error;
+    return (await this._deletion("admin-delete-user", { userId: id })).canceled || 0;
   },
-
   /** Suppression de son propre compte (Edge Function delete-account : abonnement, fichiers,
    *  puis compte). Refus : erreur avec code "subscription", "last_admin"… */
-  async deleteMyAccount(){
-    const { data, error } = await this.client.functions.invoke("delete-account", { body: {} });
-    if (!error && data && data.deleted) return;
+  async deleteMyAccount(){ await this._deletion("delete-account", {}); },
+  async _deletion(fn, body){
+    const { data, error } = await this.client.functions.invoke(fn, { body });
+    if (!error && data && data.deleted) return data;
     let code = null;
     try{ code = (await error.context.json()).error; }catch(e){ /* réseau coupé ou fonction absente */ }
     throw Object.assign(new Error(code || "account deletion failed"), { code });

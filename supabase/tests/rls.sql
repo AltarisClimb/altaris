@@ -470,6 +470,61 @@ select t.ok('only an admin deletes the documents', t.rows('delete from storage.o
 reset role;
 select t.as(null);
 
+-- ================= an admin deleting an account: files and subscription first
+-- E1: climber with files, a booked call and a running subscription. E2: coach of E3.
+\set E1 '''00000000-0000-0000-0000-000000000e01'''
+\set E2 '''00000000-0000-0000-0000-000000000e02'''
+\set E3 '''00000000-0000-0000-0000-000000000e03'''
+insert into auth.users (id, email) values (:E1, 'e1@x'), (:E2, 'e2@x'), (:E3, 'e3@x');
+update profiles set role = 'teacher' where id = :E2;
+update profiles set teacher_id = :E2 where id in (:E1, :E3);
+update profiles set stripe_customer_id = 'cus_e1', subscription_status = 'active' where id = :E1;
+insert into call_slots (coach_id, starts_at, booked_by, booked_at) values (:E2, now() + interval '2 hours', :E1, now());
+insert into storage.objects (bucket_id, name, owner) values
+  ('media', '00000000-0000-0000-0000-000000000e01/clip.mp4', :E1),
+  ('pro-docs', '00000000-0000-0000-0000-000000000e01/card.jpg', :E1),
+  ('media', '00000000-0000-0000-0000-000000000e03/clip.mp4', :E3),
+  ('media', '00000000-0000-0000-0000-000000000e03/voice.webm', :E2),
+  ('exercise-media', 'x/e2-demo.mp4', :E2);
+
+select t.as(:A); set role authenticated;
+select t.ok('an admin lists the files of an account, in every bucket', (select count(*) from account_storage_files(:E1)) = 2);
+select t.ok('for a coach: the voice notes they recorded, not the clips nor the demos', (select count(*) from account_storage_files(:E2)) = 1
+  and (select path from account_storage_files(:E2)) like '%e03/voice.webm');
+select t.ok('nothing blocks an admin deleting someone else, even subscribed', admin_deletion_block(:E1) is null);
+select t.ok('their own account does not go this way', admin_deletion_block(:A) = 'self');
+select t.ok('an unknown account is reported', admin_deletion_block('00000000-0000-0000-0000-00000000dead') = 'not_found');
+select t.err('called directly, a running subscription blocks it', 'select admin_delete_user(' || quote_literal(:E1) || ')');
+reset role; select t.as(null);
+update profiles set subscription_status = 'canceled' where id = :E1;   -- what the Edge Function does
+select t.as(:A); set role authenticated;
+select t.err('and so do files left in Storage', 'select admin_delete_user(' || quote_literal(:E1) || ')');
+reset role;
+select t.ok('a refused admin deletion leaves the account in place', exists (select 1 from auth.users where id = :E1));
+
+select t.as(:E2); set role authenticated;
+select t.ok('a coach cannot list the files of their climber this way', (select count(*) from account_storage_files(:E3)) = 0);
+select t.ok('they can list their own', (select count(*) from account_storage_files(:E2)) = 1);
+select t.ok('a coach is told they may not delete an account', admin_deletion_block(:E3) = 'forbidden');
+reset role;
+select t.as(:E1); set role authenticated;
+select t.ok('a climber cannot list the files of others', (select count(*) from account_storage_files(:E3)) = 0);
+select t.ok('nor delete another account', admin_deletion_block(:E3) = 'forbidden');
+reset role; select t.as(null);
+delete from storage.objects where name like '00000000-0000-0000-0000-000000000e01/%';
+select t.as(:A); set role authenticated;
+select admin_delete_user(:E1);
+reset role; select t.as(null);
+select t.ok('once settled, the admin deletes the account, and the call they booked is freed',
+  not exists (select 1 from auth.users where id = :E1) and (select booked_by is null from call_slots where coach_id = :E2));
+delete from storage.objects where name like '%e03/voice.webm';
+select t.as(:A); set role authenticated;
+select admin_delete_user(:E2);
+reset role; select t.as(null);
+select t.ok('a coach deleted by an admin: their climber stays, with their files', not exists (select 1 from profiles where id = :E2)
+  and (select teacher_id is null from profiles where id = :E3)
+  and exists (select 1 from storage.objects where name like '%e03/clip.mp4'));
+
 -- ================= deleting one's own account
 -- D1: climber of D2, with data, files and a subscription. D2: coach. D3: other climber of D2.
 -- D4: second admin, coaching D5.
@@ -575,4 +630,6 @@ select t.err('anon cannot read calendar tokens', 'select count(*) from calendar_
 select t.err('anon cannot read coach applications', 'select count(*) from coach_applications');
 select t.err('anon cannot delete an account', 'select delete_my_account()');
 select t.err('anon cannot list files', 'select count(*) from my_storage_files()');
+select t.err('nor those of an account', 'select count(*) from account_storage_files(' || quote_literal(:S1) || ')');
+select t.err('anon cannot ask whether an account can be deleted', 'select admin_deletion_block(' || quote_literal(:S1) || ')');
 reset role;

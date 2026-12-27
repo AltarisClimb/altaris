@@ -218,8 +218,26 @@ Mise en place : appliquer la migration, puis
 npx supabase functions deploy delete-account
 ```
 
+**Suppression par un admin** (onglet Admin) : l'Edge Function
+`admin-delete-user` suit les mêmes étapes (code commun : `_shared/account.js`
+et `_shared/deletion.ts`), avec `admin_delete_user()` à la fin. Deux
+différences : un admin ne peut pas supprimer son propre compte par cette voie,
+et un abonnement en cours ne bloque pas, il est **résilié immédiatement** chez
+Stripe, sans remboursement automatique (la fenêtre de confirmation le dit ; un
+remboursement se fait à la main dans Stripe). Appelée directement,
+`admin_delete_user()` refuse tant qu'il reste un fichier ou un abonnement.
+
+Mise en place : migration `20261015000000_admin_delete_files_billing.sql`,
+puis la fonction, puis l'appli. Entre la migration et la mise à jour de
+l'appli, l'ancienne version refuse de supprimer un compte qui a des fichiers.
+
+```bash
+npx supabase functions deploy admin-delete-user
+```
+
 Avec Stripe, le secret `STRIPE_SECRET_KEY` (voir « Abonnement en ligne ») est
-nécessaire. La fiche client et les factures restent chez Stripe : à traiter
+nécessaire aux deux fonctions : sans lui, un compte déjà client de Stripe ne
+peut pas être supprimé. La fiche client et les factures restent chez Stripe : à traiter
 dans la politique de conservation (§7).
 
 ### Notifications et abonnement d'agenda (Edge Functions)
@@ -324,6 +342,12 @@ npx supabase functions deploy stripe-webhook --no-verify-jwt
 Tester d'abord en **mode test** Stripe (clés `sk_test_…`, carte 4242 4242 4242 4242).
 Quand un abonnement se termine, le grimpeur repasse en « essai terminé » :
 ses données restent, l'entraînement se ferme.
+
+Un grimpeur accepté comme coach garde son abonnement tant qu'il ne le résilie
+pas : `billing-portal` s'ouvre à toute personne déjà cliente de Stripe
+(Profil → Moyen de paiement), et `stripe-webhook` suit l'abonnement quel que
+soit le rôle. `checkout` reste réservé aux grimpeurs. Ces trois fonctions
+n'ont pas besoin des clés de notification (VAPID).
 
 ### Relances (série en jeu, e-mail du lundi)
 

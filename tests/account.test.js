@@ -25,10 +25,11 @@ function fakes(o = {}){
   return {
     log,
     deps: {
-      profile: { stripe_customer_id: o.customer || null, subscription_status: o.status || null },
+      byAdmin: !!o.byAdmin,
+      loadProfile: async () => ({ stripe_customer_id: o.customer || null, subscription_status: o.status || null }),
       rpc: async (name) => {
-        if (name === "account_deletion_block") return o.block || null;
-        if (name === "my_storage_files") return files.slice(0, o.page || 1000);
+        if (/deletion_block$/.test(name)) return o.block || null;
+        if (/storage_files$/.test(name)) return files.slice(0, o.page || 1000);
         log.push(name); return null;
       },
       removeFiles: async (bucket, paths) => {
@@ -46,11 +47,11 @@ function fakes(o = {}){
 }
 
 test("abonnements : se renouvelle, se termine, terminé", () => {
-  assert.deepEqual(sortSubscriptions([{ id: "a", status: "active" }]), { renewing: true, ending: [] });
-  assert.deepEqual(sortSubscriptions([{ id: "a", status: "past_due" }]), { renewing: true, ending: [] });
-  assert.deepEqual(sortSubscriptions([{ id: "a", status: "active", cancel_at_period_end: true }]), { renewing: false, ending: ["a"] });
-  assert.deepEqual(sortSubscriptions([{ id: "a", status: "active", cancel_at: 1800000000 }, { id: "b", status: "incomplete" }]), { renewing: false, ending: ["a", "b"] });
-  assert.deepEqual(sortSubscriptions([{ id: "a", status: "canceled" }, { id: "b", status: "incomplete_expired" }]), { renewing: false, ending: [] });
+  assert.deepEqual(sortSubscriptions([{ id: "a", status: "active" }]), { renewing: ["a"], ending: [] });
+  assert.deepEqual(sortSubscriptions([{ id: "a", status: "past_due" }]), { renewing: ["a"], ending: [] });
+  assert.deepEqual(sortSubscriptions([{ id: "a", status: "active", cancel_at_period_end: true }]), { renewing: [], ending: ["a"] });
+  assert.deepEqual(sortSubscriptions([{ id: "a", status: "active", cancel_at: 1800000000 }, { id: "b", status: "incomplete" }]), { renewing: [], ending: ["a", "b"] });
+  assert.deepEqual(sortSubscriptions([{ id: "a", status: "canceled" }, { id: "b", status: "incomplete_expired" }]), { renewing: [], ending: [] });
 });
 
 test("sans abonnement : fichiers d'abord, compte ensuite", async () => {
@@ -100,6 +101,26 @@ test("Storage en panne ou fichiers qui restent : le compte n'est pas supprimé",
   const stuck = fakes({ files, stuck: true });
   assert.deepEqual(await deleteAccount(stuck.deps), { status: 500, body: { error: "files" } });
   assert.ok(!stuck.log.includes("delete_my_account"));
+});
+
+/* ---------- mêmes étapes, pour l'Edge Function admin-delete-user ---------- */
+test("admin : fichiers effacés, abonnement en cours résilié, compte en dernier", async () => {
+  const f = fakes({ byAdmin: true, customer: "cus_1", status: "active",
+                    files: [{ bucket: "media", path: "u/a" }, { bucket: "pro-docs", path: "u/b" }],
+                    subs: [{ id: "s1", status: "active" }, { id: "s2", status: "past_due" }, { id: "s3", status: "active", cancel_at_period_end: true }, { id: "s4", status: "canceled" }] });
+  assert.deepEqual(await deleteAccount(f.deps), { status: 200, body: { deleted: true, canceled: 2 } });
+  assert.deepEqual(f.log, ["rm media 1", "rm pro-docs 1", "DELETE subscriptions/s1", "DELETE subscriptions/s2", "DELETE subscriptions/s3", "canceled", "admin_delete_user"]);
+});
+
+test("admin : refus sans rien effacer ni résilier", async () => {
+  for (const [o, status, error] of [
+    [{ block: "forbidden" }, 403, "forbidden"], [{ block: "self" }, 403, "self"], [{ block: "not_found" }, 404, "not_found"],
+    [{ noStripe: true }, 503, "billing_unavailable"]
+  ]){
+    const f = fakes({ byAdmin: true, customer: "cus_1", subs: [{ id: "s1", status: "active" }], files: [{ bucket: "media", path: "u/a" }], ...o });
+    assert.deepEqual(await deleteAccount(f.deps), { status, body: { error } });
+    assert.deepEqual(f.log, [], error);
+  }
 });
 
 /* ---------- sur l'appareil ---------- */
@@ -166,4 +187,13 @@ test("mode Supabase : un coach supprimé ne laisse pas les fiches de ses grimpeu
   assert.deepEqual(Object.keys(Store.data.users), [OTHER]);
   assert.deepEqual(Object.keys(Store.data.pain), ["n"], "douleur jamais envoyée (pas de consentement) : gardée");
   assert.deepEqual(Store.data.sessions, {});
+});
+
+test("suppression par un admin : résiliations et refus remontent jusqu'à l'écran", async () => {
+  let sent, reply = { data: { deleted: true, canceled: 1 }, error: null };
+  Remote.client = { functions: { invoke: async (fn, o) => { sent = [fn, o.body]; return reply; } } };
+  assert.equal(await Remote.deleteUser(OTHER), 1);
+  assert.deepEqual(sent, ["admin-delete-user", { userId: OTHER }]);
+  reply = { data: null, error: { context: { json: async () => ({ error: "billing_unavailable" }) } } };
+  await assert.rejects(Remote.deleteUser(OTHER), { code: "billing_unavailable" });
 });

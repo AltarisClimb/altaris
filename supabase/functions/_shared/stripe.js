@@ -62,3 +62,17 @@ export function planFromSubscription(sub, prices) {
   const live = ["active", "trialing", "past_due"].includes(sub && sub.status);
   return { plan: live && plan ? plan : "trial", status: (sub && sub.status) || "canceled", ended: !live || !plan };
 }
+
+/** Columns of `profiles` that follow a subscription (same for a climber and a former climber). */
+export function subscriptionPatch(sub, prices, now) {
+  const r = planFromSubscription(sub, prices);
+  return {
+    plan: r.plan, subscription_status: r.status, stripe_customer_id: sub.customer,
+    trial_ends_at: r.ended ? new Date(now || Date.now()).toISOString() : null,
+  };
+}
+
+/** Who may open the billing portal: climbers, and anyone who already is a Stripe customer. */
+export function portalAllowed(profile) {
+  return !!profile && (profile.role === "student" || !!profile.stripe_customer_id);
+}

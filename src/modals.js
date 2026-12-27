@@ -684,12 +684,14 @@ function withPlan(feature, reasonKey, action){
 }
 
 /* ---------------- suppression définitive d'un compte (admin) ----------------
-   Il faut taper le mot demandé pour activer le bouton : pas de suppression par erreur. */
+   Il faut taper le mot demandé pour activer le bouton : pas de suppression par erreur.
+   Mode Supabase : l'Edge Function admin-delete-user efface fichiers et compte, et résilie
+   un abonnement en cours (l'admin en est prévenu ici, puis dans la confirmation). */
 function deleteAccountModal(id){
   const u = Store.get("users", id); if (!u) return;
   const me = Session.live();
   if (!me || me.role !== "admin" || me.id === id) return;
-  const word = t("ad.deleteWord");
+  const word = t("ad.deleteWord"), cloud = !!Remote.client;
   Modal.open({
     title: t("ad.deleteTitle", { name: u.name }),
     body: '<div class="stack">' +
@@ -698,6 +700,7 @@ function deleteAccountModal(id){
         '<li>' + esc(t("ad.deleteWhat")) + '</li>' +
         (u.role !== "climber" ? '<li>' + esc(t("ad.deleteCoach")) + '</li>' : '') +
         '<li>' + esc(t("ad.deleteKeeps")) + '</li></ul>' +
+      (cloud && (u.role === "climber" || u.hasBilling) ? '<div class="notice warn">' + ic("info") + '<span>' + esc(t("ad.deleteSub")) + '</span></div>' : '') +
       '<label class="f"><span class="lb">' + esc(t("ad.deleteType", { word })) + '</span>' +
         '<input class="inp" id="del-word" autocomplete="off" autocapitalize="characters"></label>' +
     '</div>',
@@ -709,13 +712,15 @@ function deleteAccountModal(id){
       $("#del-word", root).oninput = (e) => { ok.disabled = e.target.value.trim().toUpperCase() !== word; };
       ok.onclick = async () => {
         ok.disabled = true;
-        try{ if (Remote.client) await Remote.deleteUser(id); }
-        catch(e){ ok.disabled = false; return toast(t("er.saveFailed"), "crit"); }
-        /* Pièces justificatives (carte pro, assurance) : Storage ne suit pas la cascade de la base. */
-        if (Remote.client) await Remote.deleteProDocs(id).catch(() => {});
+        let canceled = 0;
+        try{ if (cloud) canceled = await Remote.deleteUser(id); }
+        catch(e){
+          ok.disabled = false;
+          return toast(t(e.code === "billing_unavailable" ? "ad.deleteNoBilling" : "ad.deleteFailed"), "crit");
+        }
         Store.forgetUser(id);
         audit("account_deleted", u.name + " (" + u.role + ")");
-        Modal.close(); toast(t("ad.deleted", { name: u.name }), "good");
+        Modal.close(); toast(t(canceled ? "ad.deletedSub" : "ad.deleted", { name: u.name }), "good");
         render();
       };
     }

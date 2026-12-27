@@ -4,7 +4,7 @@
 // Secrets: STRIPE_SECRET_KEY, STRIPE_PRICE_STANDARD, STRIPE_PRICE_PREMIUM (monthly),
 // STRIPE_PRICE_STANDARD_YEAR, STRIPE_PRICE_PREMIUM_YEAR (yearly, optional), SITE_URL.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { cors } from "../_shared/push.ts";
+import { cors } from "../_shared/cors.js";
 import { stripe } from "../_shared/stripe.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
