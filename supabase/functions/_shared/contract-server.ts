@@ -1,7 +1,7 @@
 // Database, Stripe and e-mail access for the subscription contracts, shared by
 // checkout, contract, contract-jobs and stripe-webhook. The steps are in contract-flow.js.
 // Secrets: STRIPE_SECRET_KEY, STRIPE_PRICE_*, BREVO_API_KEY, MAIL_FROM, SITE_URL,
-// SELLER_IDENTITY (name, address and e-mail shown in the withdrawal form), REFUND_MODE.
+// SELLER_IDENTITY (name, address and e-mail shown in the withdrawal form).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { payRefund, settleNotice, syncOrder } from "./contract-flow.js";
 import { contractMail } from "./contract-mail.js";
@@ -70,14 +70,13 @@ export async function sendReminder(order: any, deadline: string, price: { amount
   return ok;
 }
 
-/** Stripe, then the refund (if automatic), then the e-mail. Whatever fails is noted and done again by contract-jobs. */
+/** Stripe, then the refund, then the e-mail. Whatever fails is noted and done again by contract-jobs. */
 export async function processNotice(id: string) {
   let notice = await noticeById(id);
   const order = await orderById(notice.order_id);
   try {
     if (!notice.settled_at) notice = await settleNotice({ notice, order, stripe, db } as any);
-    // Off until the owner of ALTARIS decides who issues refunds (README §5): the amount stays "due".
-    if (env("REFUND_MODE") === "auto") notice = await payRefund({ notice, order, stripe, db });
+    notice = await payRefund({ notice, order, stripe, db });
   } catch (e) {
     console.error("notice", id, (e as Error)?.message ?? e);
     notice = await db.updateNotice(id, { last_error: String((e as Error)?.message ?? e).slice(0, 300) });

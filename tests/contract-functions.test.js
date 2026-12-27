@@ -12,7 +12,7 @@ registerHooks({
 });
 const ENV = { SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "anon", SUPABASE_SERVICE_ROLE_KEY: "service", CRON_SECRET: "cron",
   STRIPE_SECRET_KEY: "sk_test", STRIPE_WEBHOOK_SECRET: "whsec", STRIPE_PRICE_STANDARD: "price_std", STRIPE_PRICE_STANDARD_YEAR: "price_std_y",
-  STRIPE_PRICE_PREMIUM: "price_pre", SITE_URL: "https://site", BREVO_API_KEY: "brevo", SELLER_IDENTITY: "ALTARIS SAS", REFUND_MODE: "auto" };
+  STRIPE_PRICE_PREMIUM: "price_pre", SITE_URL: "https://site", BREVO_API_KEY: "brevo", SELLER_IDENTITY: "ALTARIS SAS" };
 let served = null;
 globalThis.Deno = { env: { get: k => ENV[k] }, serve: h => { served = h; } };
 
@@ -64,7 +64,7 @@ function stripeReply(method, path, p){
   if (route === "invoices") return list(S.paid ? [{ id: "in_1", amount_paid: S.paid }] : []);
   if (route === "invoice_payments") return list([{ amount_paid: S.paid, payment: { payment_intent: "pi_" + q.get("invoice") } }]);
   if (route === "refunds" && method === "GET") return list(S.refunds);
-  if (route === "refunds"){ const r = { id: "re_" + (S.refunds.length + 1), status: "succeeded", amount: Number(p.get("amount")), metadata: { notice_id: p.get("metadata[notice_id]") } }; S.refunds.push(r); return r; }
+  if (route === "refunds"){ const r = { id: "re_" + (S.refunds.length + 1), status: S.refuse ? "failed" : "succeeded", created: Math.ceil(Date.now() / 1000), amount: Number(p.get("amount")), metadata: { notice_id: p.get("metadata[notice_id]") } }; S.refunds.push(r); return r; }
   throw new Error(method + " " + path);
 }
 globalThis.fetch = async (url, o) => {
@@ -165,13 +165,29 @@ test("rétractation après 6 jours : arrêt, remboursement au prorata, accusé d
   assert.equal(S.refunds.length, 1); assert.equal(mails.length, 1);
 });
 
-test("sans REFUND_MODE=auto : montant calculé et dû, aucun remboursement envoyé", async () => {
-  await subscribe({ daysAgo: 6 }); declare("withdrawal"); ENV.REFUND_MODE = "";
-  try{
-    const { data } = await post("contract", { notice: "n1" }); await cron();
-    assert.deepEqual([data.notice.refund_status, data.notice.refund_amount], ["due", 3920]); assert.equal(S.refunds.length, 0);
-    assert.match(mails.at(-1).textContent, /39,20/);
-  } finally { ENV.REFUND_MODE = "auto"; }
+test("remboursement rejeté par Stripe : il reste dû, l'admin le voit, puis il est repris", async () => {
+  await subscribe({ daysAgo: 6 }); declare("withdrawal"); S.refuse = true;
+  const { data } = await post("contract", { notice: "n1" });
+  assert.deepEqual([data.notice.refund_status, data.notice.last_error], ["due", "refund failed"]);
+  assert.equal(stuckNotices(db.subscription_notices, Date.now() + 2 * 3600000).length, 1);
+  S.refuse = false; await cron();
+  assert.deepEqual(S.refunds.map(r => [r.amount, r.status]), [[3920, "failed"], [3920, "succeeded"]]);
+  assert.equal(stuckNotices(db.subscription_notices, Date.now() + 2 * 3600000).length, 0);
+});
+
+test("remboursement fait à la main dans Stripe : reconnu, jamais payé deux fois", async () => {
+  await subscribe({ daysAgo: 6 }); declare("withdrawal"); S.refuse = true; await post("contract", { notice: "n1" }); S.refuse = false;
+  S.refunds.push({ id: "re_main", status: "succeeded", created: now() + 60, amount: 3920, metadata: {} });
+  await cron();
+  assert.equal(S.refunds.length, 2);
+  assert.deepEqual([db.subscription_notices[0].refund_status, db.subscription_notices[0].refund_ids], ["done", ["re_main"]]);
+});
+
+test("un geste commercial antérieur à la rétractation ne remplace pas le remboursement dû", async () => {
+  await subscribe({ daysAgo: 6 }); S.paid = 9800;
+  S.refunds.push({ id: "re_old", status: "succeeded", created: now() - 86400, amount: 4900, metadata: {} });
+  declare("withdrawal"); await post("contract", { notice: "n1" });
+  assert.deepEqual(S.refunds.map(r => r.amount), [4900, 7840]);
 });
 
 test("Stripe en panne : l'accusé part quand même, et la suite est reprise toute seule", async () => {

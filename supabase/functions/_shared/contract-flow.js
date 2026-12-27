@@ -7,6 +7,7 @@ import { periodOf, refundOf, spreadRefund, withdrawUntil } from "./contract.js";
 const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
 const sec = (s) => (s ? s * 1000 : null);
 export const OVER = ["canceled", "incomplete_expired"];
+const DEAD = ["failed", "canceled"];  // refunds that paid nothing
 
 /** What a Stripe subscription says about its contract. */
 export function orderPatch(sub) {
@@ -72,7 +73,8 @@ export async function settleNotice({ notice, order, stripe, db, now }) {
 
 /**
  * Refunds a settled withdrawal to the card it was paid with. A refund already made for this
- * declaration is recognised by its metadata, so that a retry never pays twice.
+ * declaration (by its metadata, or by hand in Stripe since then) is recognised, so that a retry
+ * never pays twice.
  */
 export async function payRefund({ notice, order, stripe, db }) {
   if (notice.kind !== "withdrawal" || notice.refund_status !== "due") return notice;
@@ -81,9 +83,11 @@ export async function payRefund({ notice, order, stripe, db }) {
   const ids = [];
   for (const p of parts) {
     const past = (await stripe("GET", "refunds?limit=100&payment_intent=" + encodeURIComponent(p.intent))).data;
-    const mine = past.find((r) => r.metadata && r.metadata.notice_id === notice.id && !["failed", "canceled"].includes(r.status));
+    const mine = past.find((r) => !DEAD.includes(r.status) && ((r.metadata && r.metadata.notice_id === notice.id)
+      || (r.created * 1000 >= Date.parse(notice.given_at) && r.amount >= p.amount)));
     const r = mine || await stripe("POST", "refunds", { payment_intent: p.intent, amount: p.amount, reason: "requested_by_customer",
       metadata: { notice_id: notice.id } }, "refund-" + notice.id + "-" + p.intent + "-" + past.length);
+    if (DEAD.includes(r.status)) throw new Error("refund " + r.status);
     ids.push(r.id);
   }
   return db.updateNotice(notice.id, { refund_status: "done", refund_ids: ids, last_error: null });
