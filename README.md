@@ -354,10 +354,14 @@ ses données restent, l'entraînement se ferme.
 - **Les preuves ne se modifient pas**, même avec la clé `service_role`, et
   restent après la suppression du compte, sans lien avec lui.
 
-**Remboursements : décision à prendre.** Tant que le secret `REFUND_MODE` n'est
-pas `auto`, l'application calcule le montant et l'annonce, mais n'envoie rien :
-il faut rembourser à la main dans Stripe sous 14 jours. Avec
-`npx supabase secrets set REFUND_MODE=auto`, elle rembourse aussitôt.
+**Remboursements : automatiques** (décidé le 27/12/2026). Dès la rétractation,
+l'application arrête l'abonnement et rembourse par Stripe, sur la carte
+utilisée. L'admin ne voit que les échecs, dans « À traiter ». S'il rembourse
+alors à la main dans Stripe (au moins le montant dû), la reprise suivante le reconnaît et ne paie pas
+deux fois. Le calcul tient dans une seule fonction, `refundOf()`
+(`_shared/contract.js`) : si la relecture juridique change la règle, modifier
+aussi les conditions (section 9) et `wd.owed`. Un remboursement accepté puis
+rejeté plus tard par la banque n'apparaît que dans Stripe.
 
 La tâche horaire, dans le SQL Editor (remplacer le secret) :
 
@@ -432,10 +436,9 @@ Rappel des points signalés lors de la livraison :
 - [ ] Les messages d'alerte douleur envoyés au coach restent dans la messagerie après un retrait de consentement
 - [ ] Politique de conservation et de suppression des données (durées à fixer dans `LEGAL_INFO`, puis purges automatiques à écrire)
 - [ ] Compléter `LEGAL_INFO` et faire relire les pages légales par un professionnel du droit
-- [ ] Confirmer l'âge minimum (`MIN_AGE`, 18 ans proposé) : en dessous de 18 ans il faut l'accord des parents pour l'abonnement et, avant 15 ans, pour les données
+- [x] Âge minimum : 18 ans (`MIN_AGE`), décidé le 27/12/2026. Le baisser demanderait un parcours à part : en dessous de 18 ans il faut l'accord des parents pour l'abonnement et, avant 15 ans, pour les données
 - [x] Rétractation et résiliation en ligne, demande de démarrage immédiat avant paiement, rappel avant un renouvellement annuel (§5)
 - [ ] Les essayer en mode test Stripe, puis comparer les libellés au texte officiel (§5, « À savoir, et à faire relire »)
-- [ ] Décider qui rembourse après une rétractation (`REFUND_MODE`, §5)
 - [ ] Fixer la durée de conservation des commandes, rétractations et résiliations, gardées après la suppression du compte (`keepProof`), et écrire leur purge
 - [ ] Faire accepter les conditions aux comptes déjà créés ou invités
 - [ ] Remplacer meet.jit.si et héberger les polices Google sur le site (transferts hors UE)

@@ -1,3 +1,4 @@
+import { MIN_AGE } from "../config.js";
 import { esc } from "../core.js";
 import { boulderOptions, sportOptions, trackFor } from "../domain/grades.js";
 import { LANG, LI, t } from "../i18n/index.js";
@@ -92,8 +93,10 @@ function viewOnboarding(){
 
 /* small form field builders */
 /** Année de naissance : menu déroulant, de la plus récente (8 ans) à 1930. data-num : relue en nombre. */
+/** Années de naissance possibles à partir de l'âge minimum ; une année plus récente déjà
+ *  enregistrée reste affichée, pour ne pas l'effacer sans le dire. */
 function fYear(k, lb, v){
-  const top = new Date().getFullYear() - 8, years = [];
+  const top = Math.max(new Date().getFullYear() - MIN_AGE, Number(v) || 0), years = [];
   for (let y = top; y >= 1930; y--) years.push(y);
   return '<label class="f"><span class="lb">' + esc(lb) + '</span><select class="inp" data-onb="' + k + '" data-num="1">' +
     '<option value=""></option>' + years.map(y => '<option value="' + y + '"' + (Number(v) === y ? " selected" : "") + '>' + y + '</option>').join("") +
