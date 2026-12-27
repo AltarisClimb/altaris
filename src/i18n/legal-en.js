@@ -40,7 +40,6 @@ export default {
   "lgl.f.dbRegion": "database hosting region",
   "lgl.f.smtp": "provider of account emails",
   "lgl.f.transferCalls": "safeguard covering the transfer outside the European Union",
-  "lgl.f.transferFonts": "safeguard covering the transfer outside the European Union",
   "lgl.f.keepInactive": "period",
   "lgl.f.keepMessages": "period",
   "lgl.f.keepProDocs": "period",
@@ -244,7 +243,6 @@ This means the **pain** you report (area, intensity, context) and the **results 
 -- **Brevo** (France): sends the Monday email and the emails about your subscription; receives your name, email, session summary and contract details.
 -- **Account emails** (confirmation, password): {smtp}.
 -- **Jitsi Meet** (8x8, Inc., United States): video calls. The call opens on meet.jit.si, which receives your IP address, picture and sound, and the name you type there. We only pass on the random name of the room.
--- **Google Fonts** (Google): typefaces; Google receives your IP address and information about your browser when the page loads.
 -- **Your device's notification service** (Apple, Google, Mozilla…), if you turn notifications on. Their content is encrypted.
 - **Public authorities,** where the law requires it.
 
@@ -254,7 +252,6 @@ Some providers are based outside the European Union or may process data there:
 - **Supabase:** standard contractual clauses. Data stays in the chosen region; technical and support data may be processed elsewhere.
 - **Stripe:** EU–US Data Privacy Framework and standard contractual clauses.
 - **Jitsi Meet (8x8):** {transferCalls}.
-- **Google Fonts:** {transferFonts}.
 
 You can ask for a copy of these safeguards at {privacyContact}.
 

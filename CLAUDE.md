@@ -25,7 +25,7 @@ The service worker caches the app shell; hard-refresh or unregister it when iter
 
 ## Two rules the code depends on
 
-1. **Every file added under `src/` must be listed in `PRECACHE` in `sw.js`**, or offline mode breaks silently. `tests/precache.test.js` enforces this.
+1. **Every file added under `src/` must be listed in `PRECACHE` in `sw.js`**, or offline mode breaks silently. `tests/precache.test.js` enforces this. Same for the fonts in `fonts/` (self-hosted, never from Google; declared in `src/ui/fonts.css`; cached for a year, so a changed file needs a new name).
 2. **`data.js` and `domain/` must never import `views/` or `actions.js`.** That keeps business logic testable under Node. When the data layer needs a re-render it calls `requestRender()` from `bus.js`, which `main.js` wires to the real `render()` at boot.
 
 Also:
