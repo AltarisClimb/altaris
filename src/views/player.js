@@ -13,7 +13,7 @@ import { EXERCISES, exById, exField, exName, exVideo } from "../domain/exercises
 import { bindDemos, isVideoFile } from "../media.js";
 import { adaptText, autoAdapt } from "./training.js";
 import { EDGES, edgeInText, nearestEdge } from "../domain/gear.js";
-import { parseDose } from "../domain/hang.js";
+import { parseDose, parseRest } from "../domain/hang.js";
 import { SET_EFFORT, exerciseHistory, fmtLoad, suggestNext } from "../domain/loads.js";
 import { buildWarmup, hasWarmup } from "../domain/warmup.js";
 import { resumeState, weekProgress, weekStreak } from "../domain/progress.js";
@@ -36,6 +36,7 @@ function startPlayer(sessionId){
   const s = Store.get("sessions", sessionId); if (!s) return;
   View.player = { id: s.id, idx: 0, startedAt: Date.now(), log: {}, cur: {}, done: [], rpe: 0,
                   timer: { dur: 30, left: 30, endAt: null }, finished: null };
+  resetTimer(View.player);
   keepAwake(true);
 }
 function stopPlayer(){
@@ -96,6 +97,14 @@ const takesLoad = (e) => !!e && LOAD_CATS.includes(e.cat);
 const isHang = (e) => !!e && (e.cat === "doigts" || /^hang/.test(((e.meta || {}).pose || {}).pose || "")) && !!parseDose(exField(e, "dose"));
 const loadStep = (e) => (e && e.cat === "doigts" ? 1 : 2.5);
 
+/* Repos après une série : celui du dosage ; à défaut 90 s pour un exercice chargé,
+   rien pour le reste (mobilité, technique, échauffement). */
+const REST_DEFAULT = 90;
+function restFor(e){
+  if (!e) return null;
+  return parseRest(exField(e, "dose")) || (takesLoad(e) ? REST_DEFAULT : null);
+}
+
 /** Ce que l'on s'apprête à noter pour cet exercice : pré-rempli avec la charge conseillée. */
 function current(p, e, userId){
   if (!e) return null;
@@ -128,7 +137,12 @@ const playerActions = {
     const set = !c ? {} : Object.assign({ rpe: eff[1] }, takesLoad(e) ? { load: c.load } : {},
       e.cat === "doigts" ? { edge: c.edge } : {}, c.effort === "max" ? { failed: true } : {});
     (p.log[k] = p.log[k] || []).push(set);
+    /* Le repos part tout seul ; une durée choisie à la main pour cet exercice est gardée. */
+    const tm = p.timer, rest = tm.manual ? tm.dur : restFor(e);
+    if (rest){ tm.dur = rest; tm.left = rest; tm.endAt = Date.now() + rest * 1000; tm.rest = true; beep(0); }
   },
+  restAdd(){ const tm = View.player.timer; if (tm.endAt) tm.endAt += 30000; },
+  restSkip(){ const tm = View.player.timer; tm.endAt = null; tm.left = tm.dur; },
   unlog(){ const p = View.player, e = steps(Store.get("sessions", p.id))[p.idx], k = e ? e.id : "_"; (p.log[k] || []).pop(); },
   load(d){ const p = View.player, s = Store.get("sessions", p.id), e = steps(s)[p.idx], c = current(p, e, s.userId);
            if (c) c.load = Math.round((c.load + Number(d) * loadStep(e)) * 2) / 2; },
@@ -144,10 +158,10 @@ const playerActions = {
     await Store.put("sessions", s.id, Object.assign({}, s, { exercises: ids.concat(s.exercises || []), plannedMin: (s.plannedMin || 0) + 12 }));
     p.idx = 0;
   },
-  preset(sec){ const tm = View.player.timer; tm.dur = sec; tm.left = sec; tm.endAt = null; },
+  preset(sec){ const tm = View.player.timer; tm.dur = sec; tm.left = sec; tm.endAt = null; tm.manual = true; },
   toggle(){ const tm = View.player.timer;
             if (tm.endAt){ tm.left = timerLeft(tm); tm.endAt = null; }
-            else { if (tm.left <= 0) tm.left = tm.dur; tm.endAt = Date.now() + tm.left * 1000; beep(0); } },
+            else { tm.rest = false; if (tm.left <= 0) tm.left = tm.dur; tm.endAt = Date.now() + tm.left * 1000; beep(0); } },
   rpe(n){ View.player.rpe = n; },
   async finish(){
     const p = View.player, s = Store.get("sessions", p.id);
@@ -181,7 +195,12 @@ const playerActions = {
     return true;
   }
 };
-function resetTimer(p){ p.timer.endAt = null; p.timer.left = p.timer.dur; }
+/** Nouvel exercice : minuteur à l'arrêt, réglé sur son repos. */
+function resetTimer(p){
+  const s = Store.get("sessions", p.id), tm = p.timer;
+  tm.dur = restFor(s && steps(s)[p.idx]) || 30;
+  tm.endAt = null; tm.left = tm.dur; tm.manual = false; tm.rest = false;
+}
 
 /** Bip court (WebAudio) + vibration ; kind 0 = départ, 1 = fin. */
 let audioCtx = null;
@@ -249,8 +268,8 @@ function viewPlayer(){
     '<div class="pl-tools one">' +
       '<div class="panel pl-timer"><span class="eyebrow">' + esc(t("pl.timer")) + '</span>' +
         '<button class="pl-time' + (tm.endAt ? ' run' : '') + '" id="pl-time" data-act="play-toggle">' + fmtClock(timerLeft(tm)) + '</button>' +
-        '<div class="pl-presets">' + PRESETS.map(sec =>
-          '<button class="filt' + (tm.dur === sec ? ' on' : '') + '" data-act="play-preset" data-v="' + sec + '">' + (sec < 60 ? sec + " s" : sec / 60 + " min") + '</button>').join("") + '</div></div>' +
+        '<div class="pl-presets">' + [...new Set(PRESETS.concat(tm.dur))].sort((a, b) => a - b).map(sec =>
+          '<button class="filt' + (tm.dur === sec ? ' on' : '') + '" data-act="play-preset" data-v="' + sec + '">' + (sec < 60 || sec % 60 ? sec + " s" : sec / 60 + " min") + '</button>').join("") + '</div></div>' +
     '</div>' +
 
     '<div class="pl-nav">' +
@@ -258,7 +277,13 @@ function viewPlayer(){
       '<button class="btn ghost" data-act="play-skip">' + esc(t("pl.skip")) + '</button>' +
       '<button class="btn pri" data-act="play-next">' + ic("check") + esc(p.idx + 1 < n ? t("pl.next") : t("pl.last")) + '</button>' +
     '</div>' +
-  '</div></div>';
+  '</div>' +
+    /* Repos en cours : toujours visible en bas de l'écran, où que l'on ait défilé. */
+    (tm.endAt && tm.rest ? '<div class="pl-rest" id="pl-rest"><span class="pl-rest-l">' + esc(t("pl.rest")) + '</span>' +
+      '<b id="pl-rest-t">' + fmtClock(timerLeft(tm)) + '</b><span class="spacer"></span>' +
+      '<button class="btn sm" data-act="play-rest-add">+30 s</button>' +
+      '<button class="btn sm" data-act="play-rest-skip">' + esc(t("pl.restSkip")) + '</button></div>' : '') +
+  '</div>';
 }
 
 /** Journal des séries de l'exercice : charge conseillée, réglages, séries notées. */
@@ -326,7 +351,9 @@ function bindPlayer(){
     const el = $("#pl-elapsed");
     if (el){ const s = Math.floor((Date.now() - p.startedAt) / 1000); el.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
     const tm = p.timer, bt = $("#pl-time");
-    if (tm.endAt && timerLeft(tm) <= 0){ tm.endAt = null; tm.left = 0; beep(1); if (bt) bt.classList.remove("run"); }
+    if (tm.endAt && timerLeft(tm) <= 0){ tm.endAt = null; tm.left = 0; beep(1); if (bt) bt.classList.remove("run");
+      const bar = $("#pl-rest"); if (bar) bar.remove(); }
+    const rt = $("#pl-rest-t"); if (rt) rt.textContent = fmtClock(timerLeft(tm));
     if (bt) bt.textContent = fmtClock(timerLeft(tm));
   };
   paint();

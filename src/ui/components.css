@@ -537,6 +537,12 @@ button.excard:hover{border-color:var(--accent-line); transform:translateY(-1px)}
 .pl-sets-n{font:700 34px var(--sans); min-width:40px; text-align:center}
 .pl-time{font:700 44px/1 var(--mono); padding:8px 18px; border-radius:var(--r); color:var(--ink); min-width:140px}
 .pl-time.run{color:var(--accent)}
+/* Repos lancé par « Série faite » : barre collée en bas de l'écran. */
+.pl-rest{position:sticky; bottom:0; z-index:1; display:flex; align-items:center; gap:10px;
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom)); background:var(--surface-3); border-top:2px solid var(--accent)}
+.pl-rest-l{font-weight:600; font-size:14px; color:var(--ink-2)}
+.pl-rest b{font:700 26px/1 var(--mono); color:var(--accent)}
+.pl-rest .spacer{flex:1 1 auto}
 .pl-presets{display:flex; flex-wrap:wrap; gap:6px; justify-content:center}
 .pl-nav{display:flex; gap:10px; align-items:center; justify-content:space-between; margin-top:8px}
 .pl-nav .btn.pri{flex:1 1 auto; min-height:52px; font-size:16px; border-radius:999px}

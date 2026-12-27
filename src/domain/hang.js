@@ -51,6 +51,21 @@ function parseDose(dose){
   return null;
 }
 
+/**
+ * Repos entre les séries prescrit par le dosage, en secondes, ou null s'il n'en
+ * donne pas. « 6 x (7s / 3s repos), 3 min entre séries » → 180 : le repos long est
+ * celui d'entre les séries. « 2-3 min de repos » → 180 (borne haute).
+ */
+function parseRest(dose){
+  const s = String(dose || "").toLowerCase().replace(/[–—]/g, "-");
+  const time = "(?:\\d+\\s*(?:-|à|to|a)\\s*)?(\\d+)\\s*(min|s)\\b", word = "(?:repos|rest|descanso)\\b";
+  const found = [];
+  for (const re of [time + "\\s*(?:de\\s+|full\\s+)?(?:" + word + "|(?:entre|between)\\b)", word + "\\s*(?:complete?o?\\s*)?(?:de\\s*)?" + time])
+    for (const m of s.matchAll(new RegExp(re, "g"))) found.push(Number(m[1]) * (m[2] === "min" ? 60 : 1));
+  if (found.length) return Math.max(...found);
+  return /(?:repos|descanso) compl|full rest/.test(s) ? 180 : null;               // « repos complet » sans durée
+}
+
 /** Suite des phases : prep, puis pour chaque série effort / repos…, repos entre séries. */
 function schedule(proto){
   const p = clampProto(proto), out = [];
@@ -88,4 +103,4 @@ function hangSummary(phases, reached, failed){
   return { planned: works.length, done, failed: (failed || []).length, ok: Math.max(0, done - (failed || []).length) };
 }
 
-export { LIMITS, PROTOCOLS, clampProto, hangSummary, parseDose, phaseAt, phaseStart, schedule, timeUnderTension, totalDuration };
+export { LIMITS, PROTOCOLS, clampProto, hangSummary, parseDose, parseRest, phaseAt, phaseStart, schedule, timeUnderTension, totalDuration };

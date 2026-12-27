@@ -2,7 +2,7 @@
    © 2026 ALTARIS™. All rights reserved. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hangSummary, parseDose, phaseAt, phaseStart, schedule, timeUnderTension, totalDuration } from "../src/domain/hang.js";
+import { hangSummary, parseDose, parseRest, phaseAt, phaseStart, schedule, timeUnderTension, totalDuration } from "../src/domain/hang.js";
 import { missingGear, nearestEdge, edgeInText, usable } from "../src/domain/gear.js";
 import { exerciseHistory, loggedExercises, suggestNext } from "../src/domain/loads.js";
 import { benchmarks, climberGrade, compareAssessments, focusDomains, gradeEquivalent } from "../src/domain/benchmarks.js";
@@ -168,4 +168,17 @@ test("le programme suit la phase de l'objectif, le matériel et place le re-test
   assert.ok(taper.length > 0);
   taper.forEach(s => { assert.equal(s.targetIntensity, 4); assert.ok(s.exercises.length <= 4); });
   assert.ok(list.filter(s => s.program.phase === "strength").every(s => s.targetIntensity === 7));
+});
+
+test("repos entre les séries : lu dans le dosage", () => {
+  assert.equal(parseRest("5 séries de 3 à 5 répétitions, 3 min de repos. 1 à 2 fois par semaine."), 180);
+  assert.equal(parseRest("4 sets of 3 holds of 5 s per hand, 90 s rest."), 90);
+  assert.equal(parseRest("6 x (7s suspension / 3s repos), 3 min entre séries"), 180);   // pas les 3 s entre répétitions
+  assert.equal(parseRest("4–6 x montée chronométrée, repos complet 3–5 min"), 300);
+  assert.equal(parseRest("3–5 x 1–3 reps par bras, repos complet"), 180);
+  /* Une durée d'effort n'est pas un repos. */
+  assert.equal(parseRest("5–8 min de désescalade continue"), null);
+  assert.equal(parseRest("3–4 séries progressives, 10–20 min avant effort maximal"), null);
+  assert.equal(parseRest("3 x 12–15 reps"), null);
+  assert.equal(parseRest(""), null);
 });

@@ -171,6 +171,8 @@ export default {
   "pl.step": "Exercise {i} of {n}",
   "pl.sets": "Sets",
   "pl.timer": "Timer (tap to start)",
+  "pl.rest": "Rest",
+  "pl.restSkip": "Skip rest",
   "pl.skip": "Skip",
   "pl.next": "Done, next",
   "pl.last": "Done, finish",

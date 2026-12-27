@@ -118,6 +118,8 @@ const ACTIONS = {
   },
   "play-preset": (v) => { playerActions.preset(Number(v)); render(); },
   "play-toggle": () => { playerActions.toggle(); render(); },
+  "play-rest-add": () => { playerActions.restAdd(); render(); },
+  "play-rest-skip": () => { playerActions.restSkip(); render(); },
   "play-rpe": (v) => { playerActions.rpe(Number(v)); render(); },
   "play-finish": async () => { if (await playerActions.finish()){ window.scrollTo(0,0); render(); } },
   "play-close": () => {
