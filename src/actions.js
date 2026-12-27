@@ -269,7 +269,7 @@ const ACTIONS = {
   "onb-next": async () => {
     collectOnb();
     const o = View.onb, d = o.data;
-    if (o.step === 0 && (!d.weightKg || !d.heightCm)) return toast(t("er.required"), "crit");
+    if (o.step === 0 && (!d.weightKg || !d.heightCm)) return toast(t("on.needSize"), "crit");
     if (o.step === 1 && !d.gradeSport && !d.gradeBoulder) return toast(t("er.required"), "crit");
     if (o.step < 4){ o.step++; window.scrollTo(0,0); return render(); }
     const me = Session.live();
@@ -339,6 +339,7 @@ function collectOnb(){
   if (!View.onb) return;
   $$("[data-onb]").forEach(el => {
     const k = el.dataset.onb;
+    if (el.dataset.unset) return;                                        // curseur jamais touché : pas de réponse
     if (el.type === "checkbox") View.onb.data[k] = el.checked;
     else if (el.type === "number" || el.type === "range" || el.dataset.num) View.onb.data[k] = el.value === "" ? null : Number(el.value);
     else View.onb.data[k] = el.value;
@@ -347,6 +348,17 @@ function collectOnb(){
   $$("[data-onb-inj]").forEach(el => { if (el.checked) inj.push(el.dataset.onbInj); });
   if ($$("[data-onb-inj]").length) View.onb.data.injuries = inj;
 }
+
+/** Curseur réglé : on affiche sa valeur, et elle compte désormais comme une réponse. */
+function rangeSet(inp){
+  delete inp.dataset.unset; inp.removeAttribute("aria-valuetext");
+  const out = inp.closest("label") && inp.closest("label").querySelector(".rg-v");
+  if (out){ out.classList.remove("unset"); out.textContent = rangeText(inp.value, inp.dataset.unit || ""); }
+}
+/* Toucher le curseur sans le déplacer : la valeur affichée est la bonne, on l'accepte. */
+document.addEventListener("pointerup", (e) => {
+  if (e.target.matches && e.target.matches("input.rg[data-unset]")) rangeSet(e.target);
+});
 
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
@@ -390,10 +402,7 @@ document.addEventListener("input", (e) => {
   }
   if (e.target.closest("[data-rf]")) updateLiveMetric();
   /* Curseurs (taille, poids) : valeur affichée en direct. */
-  if (e.target.matches && e.target.matches("input.rg")){
-    const out = e.target.closest("label") && e.target.closest("label").querySelector(".rg-v");
-    if (out) out.textContent = rangeText(e.target.value, e.target.dataset.unit || "");
-  }
+  if (e.target.matches && e.target.matches("input.rg")) rangeSet(e.target);
   if (e.target.closest("[data-onb-inj]")){
     const l = e.target.closest("label"); if (l) l.classList.toggle("on", e.target.checked);
   }

@@ -359,6 +359,8 @@ export default {
   "on.height": "Taille",
   "on.weight": "Poids de corps",
   "on.weightHint": "Mesuré à jeun si possible. Sert de dénominateur à tous les ratios de force.",
+  "on.slide": "À régler",
+  "on.needSize": "Réglez votre taille et votre poids avec les curseurs.",
   "on.years": "Années de pratique",
   "on.levelQ": "Votre niveau maximal après travail",
   "on.levelQD": "Le niveau que vous enchaînez après plusieurs essais, pas votre à-vue. Ce seuil conditionne l'accès aux tests de charge maximale.",

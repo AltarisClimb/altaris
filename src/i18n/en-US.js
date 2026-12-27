@@ -359,6 +359,8 @@ export default {
   "on.height": "Height",
   "on.weight": "Body weight",
   "on.weightHint": "Measured fasted if possible. It is the denominator of every strength ratio.",
+  "on.slide": "Not set",
+  "on.needSize": "Set your height and weight with the sliders.",
   "on.years": "Years climbing",
   "on.levelQ": "Your maximum level after working the route/problem",
   "on.levelQD": "The grade you send after several attempts, not your onsight. This threshold governs access to maximal loading tests.",

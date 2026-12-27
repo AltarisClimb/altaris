@@ -99,11 +99,13 @@ function fYear(k, lb, v){
     '<option value=""></option>' + years.map(y => '<option value="' + y + '"' + (Number(v) === y ? " selected" : "") + '>' + y + '</option>').join("") +
     '</select></label>';
 }
-/** Curseur avec la valeur affichée à côté du libellé (mise à jour en direct par actions.js). */
+/** Curseur avec la valeur affichée à côté du libellé (mise à jour en direct par actions.js).
+ *  Sans valeur connue, il reste « à régler » (data-unset) : une position par défaut n'est
+ *  pas une réponse, et ne doit jamais être enregistrée comme telle. */
 function fRange(k, lb, unit, v, min, max, step, def, hint){
-  const val = v == null || v === "" ? def : v;
-  return '<label class="f"><span class="lb rg-lb">' + esc(lb) + '<b class="rg-v">' + esc(rangeText(val, unit)) + '</b></span>' +
-    '<input class="rg" type="range" data-onb="' + k + '" data-unit="' + esc(unit) + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '">' +
+  const unset = v == null || v === "", val = unset ? def : v;
+  return '<label class="f"><span class="lb rg-lb">' + esc(lb) + '<b class="rg-v' + (unset ? ' unset' : '') + '">' + esc(unset ? t("on.slide") : rangeText(val, unit)) + '</b></span>' +
+    '<input class="rg" type="range" data-onb="' + k + '"' + (unset ? ' data-unset="1" aria-valuetext="' + esc(t("on.slide")) + '"' : '') + ' data-unit="' + esc(unit) + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '">' +
     (hint ? '<span class="hint">' + esc(hint) + '</span>' : '') + '</label>';
 }
 function rangeText(v, unit){ return Number(v).toLocaleString(LANG === "en" ? "en-US" : "fr-FR", { maximumFractionDigits: 1 }) + " " + unit; }

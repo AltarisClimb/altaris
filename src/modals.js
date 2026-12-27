@@ -375,6 +375,7 @@ function profileEditModal(){
         const np = Object.assign({}, p);
         $$("[data-onb]", root).forEach(el => {
           const k = el.dataset.onb;
+          if (el.dataset.unset) return;                                  // curseur jamais touché : on n'invente pas de valeur
           np[k] = (el.type === "number" || el.type === "range" || el.dataset.num) ? (el.value === "" ? null : Number(el.value)) : el.value;
         });
         await Store.put("users", u.id, Object.assign({}, u, { profile: np }));
