@@ -21,6 +21,7 @@ import { bindHang, viewHang } from "./views/hang.js";
 import { bindAvailGrids } from "./views/availgrid.js";
 import { bindCallTimer, timerWidget } from "./views/calls.js";
 import { viewToday } from "./views/today.js";
+import { openContract } from "./views/contract.js";
 /* Import à effet de bord : actions.js n'exporte rien que main utilise,
    mais il enregistre tous les écouteurs d'événements de l'application.
    Sans cette ligne l'interface s'affiche et ne répond à aucun clic. */
@@ -130,7 +131,9 @@ async function loadExercises(){
   /* Ouverture depuis une notification : /?tab=messages, /?tab=calendar… */
   const wantTab = new URLSearchParams(location.search).get("tab");
   const billing = new URLSearchParams(location.search).get("billing");
-  if (wantTab && !new URLSearchParams(location.search).get("token_hash")) history.replaceState(null, "", location.pathname + location.hash);
+  /* Liens des e-mails : /?contract=withdraw, /?contract=cancel. */
+  const contract = new URLSearchParams(location.search).get("contract");
+  if ((wantTab || contract) && !new URLSearchParams(location.search).get("token_hash")) history.replaceState(null, "", location.pathname + location.hash);
   await Store.init();
   if (Remote.enabled()){
     setExercises([]);                    // la bibliothèque vient du serveur, pas de la banque intégrée
@@ -145,8 +148,8 @@ async function loadExercises(){
     loadExercises();
     if (Session.user) Store.startRemote();
     /* Retour du paiement : le webhook met la formule à jour en quelques secondes. */
-    if (billing === "ok" && Session.user){
-      toast(t("pl.thanks"), "good");
+    if ((billing === "ok" || billing === "later") && Session.user){
+      toast(t(billing === "ok" ? "pl.thanks" : "pl.thanksLater"), "good");
       setTimeout(() => Store.syncRemote(), 4000);
       setTimeout(() => Store.syncRemote(), 12000);
     }
@@ -156,6 +159,7 @@ async function loadExercises(){
   const me = Session.live();
   if (me) View.tab = wantTab && tabAllowed(me.role, wantTab) ? wantTab : TABS[me.role][0][0];
   render();
+  if (contract && Remote.enabled()) openContract(contract);
 })();
 
 

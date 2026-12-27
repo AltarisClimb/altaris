@@ -1,3 +1,4 @@
+import { stuckNotices } from "../domain/contract.js";
 import { byId, diffDays, esc, iso, sum, today } from "../core.js";
 import { Access, Session, Store, config, planOf } from "../data.js";
 import { FONT, SPORT, THRESHOLD_FONT_IDX, THRESHOLD_SPORT_IDX, boulderLabel, gradePair, sportLabel, trackFor } from "../domain/grades.js";
@@ -339,6 +340,11 @@ function inboxItems(me){
   if (me.role === "admin" && pendingCount()) for (const a of pendingApplications(Remote.coachApps)){
     const c = Store.get("users", a.user_id);
     if (c) out.push({ sev: "msg", c, icon: "shield", text: t("in.proReq"), act: "admin-go", v: "coaches", btn: t("in.check") });
+  }
+  /* Admin : rétractation ou résiliation qu'une panne a laissée en plan (délai légal de remboursement : 14 jours). */
+  if (me.role === "admin") for (const n of stuckNotices(Remote.notices)){
+    const c = Store.get("users", n.user_id) || { id: "", name: n.name };
+    out.push({ sev: "crit", c, icon: "alert", text: t(n.kind === "withdrawal" ? "ct.stuckWithdraw" : "ct.stuckCancel"), act: "contract-stuck", v: n.id, btn: t("ct.see") });
   }
   /* Visios réservées aujourd'hui avec ce coach. */
   const todayStr = new Date().toDateString();

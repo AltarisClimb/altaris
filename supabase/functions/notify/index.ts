@@ -3,7 +3,8 @@
 // own token proves who they are; the database decides whether they may reach that climber.
 // Content is read from the database, never taken from the request.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { cors, dayLabel, langOf, pushTo, TEXT } from "../_shared/push.ts";
+import { cors } from "../_shared/cors.js";
+import { dayLabel, langOf, pushTo, TEXT } from "../_shared/push.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });

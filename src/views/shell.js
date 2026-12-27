@@ -1,5 +1,6 @@
 import { APP_VERSION, COPYRIGHT, diffDays, esc, today, weekStart } from "../core.js";
 import { legalLinks } from "./legal.js";
+import { contractLinks } from "./contract.js";
 import { Access, Session, Store } from "../data.js";
 import { relTime, t } from "../i18n/index.js";
 import { Remote } from "../remote.js";
@@ -118,7 +119,7 @@ function tabsBar(){
 
 function legalFooter(){
   const me = Session.live();
-  return '<footer class="legal">' + legalLinks() + '<div>' + esc(COPYRIGHT) + '</div>' +
+  return '<footer class="legal">' + contractLinks() + legalLinks() + '<div>' + esc(COPYRIGHT) + '</div>' +
     '<div class="noprint" style="margin-top:5px">' + esc(t("app.confidential")) + ' · ALTARIS™ Pro Platform ' + APP_VERSION +
     ' · <button data-act="legal" style="color:var(--accent);font-size:11px;font-weight:600">' + esc(t("lg.honest")) + '</button>' +
     /* Mode Supabase : les comptes sont en ligne, le reste encore sur l'appareil. */

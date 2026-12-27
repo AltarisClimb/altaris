@@ -108,9 +108,11 @@ Régime de TVA des prix : {priceTax}. Le contenu détaillé de chaque formule es
 
 ## 6. Commande et paiement
 - Choisissez une formule et une période (mois ou année) dans votre profil, puis « S'abonner ».
-- La page de paiement de Stripe rappelle la formule, le prix et la période. Vous pouvez encore corriger ou abandonner.
-- Le contrat est conclu quand vous validez le paiement. **Cette validation vous oblige à payer.**
+- Un récapitulatif affiche la formule, le prix, la durée, le renouvellement automatique et votre droit de rétractation. Vous pouvez y demander expressément que le service commence tout de suite. Vous pouvez encore corriger ou abandonner.
+- « Commander avec obligation de paiement » ouvre la page de paiement de Stripe. Le contrat est conclu quand vous validez le paiement. **Cette validation vous oblige à payer.**
 - Une confirmation vous est envoyée par e-mail.
+
+Si vous ne demandez pas que le service commence tout de suite, votre formule s'ouvre après la fin du délai de rétractation (article 9), à la date indiquée dans le récapitulatif. Le premier paiement est pris ce jour-là.
 
 Le paiement se fait par carte bancaire. Stripe conserve votre carte ; nous ne voyons ni ne stockons son numéro. Le contrat est proposé en français et en anglais ; en cas de différence, la version française prévaut.
 
@@ -137,7 +139,7 @@ Pour vous rétracter, au choix :
 
 Nous vous envoyons sans délai un accusé de réception par e-mail. Nous vous remboursons au plus tard 14 jours après avoir été informés de votre décision, par le même moyen de paiement et sans frais.
 
-**Si vous avez demandé expressément que le service commence avant la fin des 14 jours**, vous devez un montant proportionnel au service fourni jusqu'à votre rétractation. Sans cette demande expresse, vous ne devez rien.
+**Si vous avez demandé expressément que le service commence avant la fin des 14 jours**, vous devez un montant proportionnel au service fourni jusqu'à votre rétractation : le prix payé, divisé par le nombre de jours de la période et multiplié par le nombre de jours entiers écoulés. Sans cette demande expresse, vous ne devez rien.
 
 **Formulaire de rétractation**
 (À compléter et à renvoyer uniquement si vous souhaitez vous rétracter du contrat.)
@@ -208,7 +210,7 @@ Rôle des coachs : {coachStatus}.
 - **Profil de grimpeur :** sexe, année de naissance, taille, niveau, discipline, années de pratique, disponibilités, objectifs, matériel.
 - **Entraînement :** séances prévues et réalisées, durée, effort ressenti, charges, commentaires, carnet de croix, modèles de séance, retours écrits et vocaux du coach.
 - **Échanges (Premium) :** messages, vidéos envoyées pour analyse, réservations de visio.
-- **Abonnement :** identifiant client et état de l'abonnement chez Stripe. Le numéro de carte reste chez Stripe.
+- **Abonnement :** identifiant client et état de l'abonnement chez Stripe ; vos commandes, rétractations et résiliations (nom, e-mail, dates, montants). Le numéro de carte reste chez Stripe.
 - **Agenda :** un lien privé vers vos séances, si vous le créez. Toute personne qui a ce lien peut les lire ; vous pouvez le réinitialiser.
 
 **Avec votre accord** (base légale : le consentement, que vous pouvez retirer à tout moment) :
@@ -241,7 +243,7 @@ Il s'agit des **douleurs** que vous signalez (zone, intensité, contexte) et des
 -- **Supabase** (Singapour) : comptes, base de données et fichiers. Région d'hébergement : {dbRegion}.
 -- **Vercel** (États-Unis) : hébergement du site ; reçoit votre adresse IP quand vous l'ouvrez.
 -- **Stripe** (Stripe Payments Europe, Limited, Irlande) : paiement et factures ; reçoit votre nom, votre e-mail et votre carte. Stripe utilise aussi certaines données pour son propre compte, notamment contre la fraude.
--- **Brevo** (France) : envoi de l'e-mail du lundi ; reçoit votre nom, votre e-mail et le résumé de vos séances.
+-- **Brevo** (France) : envoi de l'e-mail du lundi et des e-mails liés à votre abonnement ; reçoit votre nom, votre e-mail, le résumé de vos séances et les informations de votre contrat.
 -- **E-mails de compte** (confirmation, mot de passe) : {smtp}.
 -- **Jitsi Meet** (8x8, Inc., États-Unis) : visios. L'appel s'ouvre sur meet.jit.si, qui reçoit votre adresse IP, l'image et le son, et le nom que vous y tapez. Nous ne transmettons que le nom aléatoire de la salle.
 -- **Services de notification** de votre appareil (Apple, Google, Mozilla…), si vous activez les notifications. Leur contenu est chiffré.
@@ -262,7 +264,7 @@ Vous pouvez demander une copie de ces garanties à {privacyContact}.
 - **Messages, vidéos et messages vocaux :** {keepMessages}, et au plus tard à la suppression du compte.
 - **Pièces des coachs :** {keepProDocs}, et au plus tard à la suppression du compte.
 - **Factures et pièces comptables :** 10 ans, comme la loi l'impose.
-- **Preuve d'acceptation des conditions :** {keepProof}.
+- **Preuve d'acceptation des conditions, commandes, rétractations et résiliations :** {keepProof}. Les commandes, rétractations et résiliations sont gardées même après la suppression du compte, comme preuve du contrat.
 - **Journaux techniques et d'envoi :** {keepLogs}.
 - **Sauvegardes :** {keepBackups}. Une donnée effacée peut y rester jusqu'à leur remplacement.
 

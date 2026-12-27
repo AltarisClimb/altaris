@@ -3,6 +3,7 @@ import { Access, Session, Store, audit, can, config, hasHealthConsent, planOf } 
 import { FEATURES } from "./domain/plans.js";
 import { Remote } from "./remote.js";
 import { PLAN_PRICES } from "./config.js";
+import { isSubscribed } from "./domain/contract.js";
 import { DEFAULT_TIME, sessionStart } from "./domain/calendar.js";
 import { EXERCISES, EX_CATS, EX_LV_COLOR, exById, exField, exName } from "./domain/exercises.js";
 import { boulderOptions, sportOptions, trackFor } from "./domain/grades.js";
@@ -29,6 +30,7 @@ import { mountReview, openReview, reviewBlock } from "./views/review.js";
 import { videoNewModal } from "./views/videos.js";
 import { shareSession } from "./views/recap.js";
 import { info } from "./ui/glossary.js";
+import { checkoutModal } from "./views/contract.js";
 /* ================================================================
    20. MODALS — session sheet, RPE validation, block editor,
        pain report, availability, profile, account, legal
@@ -624,7 +626,7 @@ const PLAN_ROWS = [["pl.fTests", "fullTests"], ["pl.fProgram", "programWeeks"], 
 let period = "month";            // mensuel / annuel (comparaison des formules)
 function plansModal(reason){
   const me = Session.live(); if (!me) return;
-  const cur = planOf(me);
+  const cur = planOf(me), subscribed = isSubscribed(me.subscriptionStatus);
   const cell = (plan, f) => {
     const v = FEATURES[plan][f];
     if (f === "programWeeks") return esc(t("pl.weeks", { n: v }));
@@ -643,7 +645,7 @@ function plansModal(reason){
           '<ul>' + PLAN_ROWS.map(([k, f]) => '<li><span>' + esc(t(k)) + '</span><b>' + cell(plan, f) + '</b></li>').join("") + '</ul>' +
           (plan === cur ? '<span class="chip acc">' + esc(t("pl.current")) + '</span>'
             : plan === "trial" ? (cur === "expired" ? '<span class="chip crit">' + esc(t("plan.expired")) + '</span>' : '')
-            : '<button class="btn sm' + (plan === "premium" ? ' pri' : '') + '" data-req="' + plan + '">' + esc(t(me.subscriptionStatus ? "pl.switch" : "pl.subscribe")) + '</button>') +
+            : '<button class="btn sm' + (plan === "premium" ? ' pri' : '') + '" data-req="' + plan + '">' + esc(t(subscribed ? "pl.switch" : "pl.subscribe")) + '</button>') +
           (PLAN_PRICES[plan] && PLAN_PRICES[plan][period] ? '<span class="pk-price">' + esc(PLAN_PRICES[plan][period]) +
             '<small>' + esc(t(period === "year" ? "pl.perYear" : "pl.perMonth")) + '</small></span>' : '') +
         '</div>').join("") + '</div>' +
@@ -656,11 +658,10 @@ function plansModal(reason){
       $$("[data-req]", root).forEach(b => b.onclick = async () => {
         b.disabled = true;
         const plan = b.dataset.req;
-        /* Abonné : changement de formule dans l'espace de facturation Stripe. Sinon, paiement en ligne. */
+        /* Abonné : changement de formule dans l'espace de facturation Stripe. Sinon, récapitulatif puis paiement. */
         if (Remote.client) try{
-          const url = me.subscriptionStatus ? await Remote.billingPortal() : await Remote.checkout(plan, period);
-          audit("plan_checkout", plan);
-          location.href = url;
+          if (!subscribed) return checkoutModal(plan, period, await Remote.quote(plan, period));
+          location.href = await Remote.billingPortal();
           return;
         }catch(e){ /* paiement en ligne pas encore en place : demande à l'équipe */ }
         try{ if (Remote.client) await Remote.requestPlan(plan); }
