@@ -32,6 +32,10 @@ const HEALTH_COLS = ["assessments", "pain"];
 /** Formule du compte (essai, standard, premium, expired, staff). En mode local tout est ouvert. */
 function planOf(u){ return Remote.client ? effectivePlan(u) : "staff"; }
 function can(u, feature){ return FEATURES[planOf(u)][feature]; }
+/** Seul admin actif : son compte ne peut pas être supprimé (en mode Supabase, le serveur tranche). */
+function isLastAdmin(u){
+  return !!u && u.role === "admin" && !Store.list("users").some(x => x.role === "admin" && x.status === "active" && x.id !== u.id);
+}
 /** Consentement santé : sans objet en mode local (rien ne quitte l'appareil). */
 function hasHealthConsent(u){ return !Remote.client || !!(u && u.healthConsentAt); }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -111,18 +115,49 @@ const Store = {
    *  PIN, qui n'existent pas côté serveur, sont écartés. */
   /** Compte supprimé : retirer aussi de cet appareil tout ce qui le concerne. */
   forgetUser(userId){
+    const gone = new Set(["users/" + userId, "threads/" + userId]);     // aussi à retirer de la file d'attente
     delete (this.data.users || {})[userId];
     for (const col of COLS){
       if (col === "users" || col === "config" || col === "audit") continue;
       for (const d of Object.values(this.data[col] || {}))
         if (d.userId === userId || (col === "routines" && d.coachId === userId) ||
-            (col === "threads" && (d.participants || []).includes(userId))) delete this.data[col][d.id];
+            (col === "threads" && (d.participants || []).includes(userId))){ delete this.data[col][d.id]; gone.add(col + "/" + d.id); }
     }
     if (this.data.threads) delete this.data.threads[userId];            // conversation (mode Supabase)
     for (const u of Object.values(this.data.users || {}))
       if (u.coachId === userId) this.data.users[u.id] = Object.assign({}, u, { coachId: null });
-    this.queue = this.queue.filter(q => !(q.doc && q.doc.userId === userId));
+    this.queue = this.queue.filter(q => !(q.doc && q.doc.userId === userId) && !gone.has(q.col + "/" + q.id));
     this.saveLocal();
+  },
+
+  /** Compte supprimé par la personne elle-même : en plus de forgetUser(), son nom dans
+   *  le journal d'audit et les clés de stockage à son id (séance en cours, exercices
+   *  hors ligne…). Les autres comptes de l'appareil ne sont pas touchés. */
+  async eraseAccount(userId){
+    const before = {};
+    COLS.forEach(c => { before[c] = Object.keys(this.data[c] || {}); });
+    this.forgetUser(userId);
+    const strip = (doc) => Object.assign({}, doc, { entries: (doc.entries || []).filter(e => e.actor !== userId) });
+    for (const [id, d] of Object.entries(this.data.audit || {})) this.data.audit[id] = strip(d);
+    this.queue = this.queue.map(q => q.col === "audit" && q.doc ? Object.assign({}, q, { doc: strip(q.doc) }) : q);
+    if (Remote.client){
+      /* Fiches des autres (noms, e-mails) vues par un coach ou un admin : le serveur les
+         redonnera à qui y a droit. On garde celles des personnes déjà connectées ici
+         (lastActive), dont certaines données n'existent que sur cet appareil. */
+      this.data.users = Object.fromEntries(Object.entries(this.data.users || {}).filter(([, u]) => u.profile && u.profile.lastActive));
+    }
+    this.saveLocal();
+    try{
+      const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+      keys.filter(k => k && k.startsWith("altaris.") && (k.endsWith("." + userId) || k.startsWith("altaris.call")))
+        .forEach(k => localStorage.removeItem(k));
+    }catch(e){ /* stockage bloqué : rien n'y a été écrit */ }
+    /* Base partagée des artefacts Claude : y retirer aussi ses documents. */
+    if (this.mode === "cloud" && this.db) for (const col of COLS){
+      for (const id of before[col].filter(id => !(this.data[col] || {})[id])){
+        try{ await this.db.doc(col + "/" + id).delete(); }catch(e){ this._enqueue({ op:"del", col, id }); }
+      }
+    }
   },
 
   mergeUsers(list){
@@ -476,6 +511,22 @@ const Session = {
   },
   signOut(){
     audit("sign_out", "");
+    this._close();
+  },
+  /** Supprime définitivement le compte connecté, puis tout ce qui le concerne sur cet
+   *  appareil. Lève une erreur (code : last_admin, subscription…) sans rien effacer si
+   *  la suppression est refusée. */
+  async deleteAccount(){
+    const me = this.live(); if (!me) return;
+    if (Remote.client) await Remote.deleteMyAccount();
+    else if (isLastAdmin(me)) throw Object.assign(new Error("last_admin"), { code: "last_admin" });
+    /* À partir d'ici le compte n'existe plus : l'appareil est nettoyé quoi qu'il arrive. */
+    if (Remote.client) await Remote.forgetPush();
+    await Store.eraseAccount(me.id);
+    this._close();
+    audit("account_self_deleted", me.role);            // après la fermeture : sans nom
+  },
+  _close(){
     const id = this.user && this.user.id;
     this.user = null;
     try{ localStorage.removeItem("altaris.session"); }catch(e){}
@@ -525,4 +576,4 @@ const Access = {
   }
 };
 
-export { Access, COLS, DEFAULT_CONFIG, HEALTH_COLS, LS_KEY, LS_Q, PREF_KEYS, REMOTE_COLS, pickPrefs, Session, Store, audit, can, config, fromDocRow, fromMessageRow, hasHealthConsent, isNetworkError, planOf, touch };
+export { Access, COLS, DEFAULT_CONFIG, HEALTH_COLS, LS_KEY, LS_Q, PREF_KEYS, REMOTE_COLS, pickPrefs, Session, Store, audit, can, config, fromDocRow, fromMessageRow, hasHealthConsent, isLastAdmin, isNetworkError, planOf, touch };

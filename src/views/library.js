@@ -370,7 +370,10 @@ function viewProfile(me){
     '</div>' : '') +
 
     '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("pf.privacy")) + '</span>' +
-      '<div class="notice">' + ic("lock") + '<span><b>' + esc(t("lg.honest")) + '</b><br>' + esc(t("lg.honestD")) + '</span></div></div>' +
+      '<div class="notice">' + ic("lock") + '<span><b>' + esc(t("lg.honest")) + '</b><br>' + esc(t("lg.honestD")) + '</span></div>' +
+      '<p class="small muted">' + esc(t(Remote.client ? "da.intro" : "da.introLocal")) + '</p>' +
+      '<div class="row tight noprint"><button class="btn sm ghost" data-act="export-mine">' + ic("dl") + esc(t("pf.exportMine")) + '</button>' +
+        '<button class="btn sm danger" data-act="delete-me">' + ic("trash") + esc(t("da.title")) + '</button></div></div>' +
   '</div>';
 }
 function rw(k, v){

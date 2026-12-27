@@ -1,5 +1,5 @@
 import { $, $$, COPYRIGHT, addDays, esc, today, uid, weekStart } from "./core.js";
-import { Access, Session, Store, audit, can, config, hasHealthConsent, planOf } from "./data.js";
+import { Access, Session, Store, audit, can, config, hasHealthConsent, isLastAdmin, planOf } from "./data.js";
 import { FEATURES } from "./domain/plans.js";
 import { Remote } from "./remote.js";
 import { PLAN_PRICES } from "./config.js";
@@ -722,6 +722,56 @@ function deleteAccountModal(id){
   });
 }
 
+/* ---------------- supprimer son propre compte ----------------
+   Mode Supabase : l'Edge Function delete-account efface fichiers et compte, ou refuse
+   (abonnement qui se renouvelle, dernier admin). Mode local : l'appareil seulement. */
+function deleteMyAccountModal(){
+  const me = Session.live(); if (!me) return;
+  const word = t("ad.deleteWord"), cloud = !!Remote.client;
+  const blocked = (code) => Modal.open({
+    title: t("da.title"),
+    body: '<div class="notice warn">' + ic("info") + '<span>' + esc(t(code === "last_admin" ? "da.lastAdmin" : "da.subscription")) + '</span></div>',
+    footer: '<button class="btn ghost" data-c>' + esc(t("g.close")) + '</button>' +
+      (code === "subscription" ? '<button class="btn pri" data-act="billing-portal">' + ic("lock") + esc(t("da.manageSub")) + '</button>' : ''),
+    onMount(root){ $("[data-c]", root).onclick = () => Modal.close(); }
+  });
+  if (isLastAdmin(me)) return blocked("last_admin");
+  Modal.open({
+    title: t("da.title"),
+    body: '<div class="stack">' +
+      '<div class="notice crit">' + ic("alert") + '<span>' + esc(t(cloud ? "da.d" : "da.dLocal")) + '</span></div>' +
+      '<ul class="small muted" style="line-height:1.55;padding-left:18px;margin:0">' +
+        '<li>' + esc(t(me.role === "climber" ? "da.what" : "da.whatStaff")) + '</li>' +
+        (me.role !== "climber" ? '<li>' + esc(t("da.coach")) + '</li><li>' + esc(t("da.keeps")) + '</li>' : '') +
+        (cloud && me.subscriptionStatus ? '<li>' + esc(t("da.sub")) + '</li>' : '') + '</ul>' +
+      '<p class="small muted">' + esc(t("da.exportFirst")) + ' <button class="link" data-act="export-mine">' + esc(t("pf.exportMine")) + '</button></p>' +
+      '<label class="f"><span class="lb">' + esc(t("ad.deleteType", { word })) + '</span>' +
+        '<input class="inp" id="del-word" autocomplete="off" autocapitalize="characters"></label>' +
+    '</div>',
+    footer: '<button class="btn ghost" data-c>' + esc(t("g.cancel")) + '</button>' +
+            '<button class="btn danger" id="del-ok" disabled>' + ic("trash") + esc(t("da.ok")) + '</button>',
+    onMount(root){
+      $("[data-c]", root).onclick = () => Modal.close();
+      const ok = $("#del-ok", root), field = $("#del-word", root);
+      field.oninput = () => { ok.disabled = field.value.trim().toUpperCase() !== word; };
+      ok.onclick = async () => {
+        ok.disabled = field.disabled = true;
+        ok.textContent = t("da.busy");
+        try{ await Session.deleteAccount(); }
+        catch(e){
+          if (e.code === "last_admin" || e.code === "subscription") return blocked(e.code);
+          ok.disabled = field.disabled = false;
+          ok.innerHTML = ic("trash") + esc(t("da.ok"));
+          return toast(t("da.failed"), "crit");
+        }
+        View.tab = null; View.athlete = null; View.player = null; View.onb = null;
+        Modal.close(); toast(t("da.done"), "good");
+        render();
+      };
+    }
+  });
+}
+
 /* ---------------- « Bravo » du coach sur une séance validée ----------------
    Enregistré sur la séance (le grimpeur le voit dans son programme) et envoyé
    comme message (il est notifié). */
@@ -829,4 +879,4 @@ function withHealthConsent(action){
   healthConsentModal(() => action());
 }
 
-export { accountEditModal, availModal, blockEditor, calendarSubscribeModal, copyWeekModal, deleteAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent };
+export { accountEditModal, availModal, blockEditor, calendarSubscribeModal, copyWeekModal, deleteAccountModal, deleteMyAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent };
