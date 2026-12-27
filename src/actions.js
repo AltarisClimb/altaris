@@ -14,7 +14,7 @@ import { fmtDate, fmtNum, t } from "./i18n/index.js";
 import { render, renderDebounced } from "./main.js";
 import { accountEditModal, availModal, blockEditor, calendarSubscribeModal, copyWeekModal, deleteAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent } from "./modals.js";
 import { purgeDemo, seedDemo } from "./seed.js";
-import { toast } from "./ui/feedback.js";
+import { needField, toast } from "./ui/feedback.js";
 import { askPin, newAccountModal, remoteForgot, remoteSetPassword, remoteSignIn, resendFromLogin } from "./views/auth.js";
 import { bookModal, callIcs, cancelCall, closeTimer, coachCallsModal, coachJoin, warnClimber } from "./views/calls.js";
 import { calDate, calMode, shiftDate } from "./views/calendar.js";
@@ -285,7 +285,7 @@ const ACTIONS = {
     collectOnb();
     const o = View.onb, d = o.data;
     if (o.step === 0 && (!d.weightKg || !d.heightCm)) return toast(t("on.needSize"), "crit");
-    if (o.step === 1 && !d.gradeSport && !d.gradeBoulder) return toast(t("er.required"), "crit");
+    if (o.step === 1 && !d.gradeSport && !d.gradeBoulder) return needField($("[data-onb=gradeSport]"), t("er.needGrade"));
     if (o.step < 4){ o.step++; window.scrollTo(0,0); return render(); }
     const me = Session.live();
     const profile = Object.assign({}, me.profile || {}, d, { lastActive: Date.now(), onboarded: true });
@@ -331,7 +331,8 @@ const ACTIONS = {
     const r = View.runner, test = batteryFor(r.battery)[r.idx];
     const vals = readRunnerFields();
     const missing = test.fields.filter(f => f.req && (vals[f.k] == null || vals[f.k] === ""));
-    if (missing.length) return toast(t("er.required"), "crit");
+    if (missing.length) return needField(missing.map(f => $('[data-rf="' + f.k + '"]') || ($('[data-rf-set="' + f.k + '"]') || {}).parentNode),
+      t("er.toFill", { fields: missing.map(f => t(f.lb)).join(", ") }));
     r.results[test.id] = vals;
     advanceRunner();
   }

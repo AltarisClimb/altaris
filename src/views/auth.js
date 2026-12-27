@@ -4,7 +4,7 @@ import { t } from "../i18n/index.js";
 import { body, loadExercises, render } from "../main.js";
 import { topo } from "../ui/brand.js";
 import { Remote } from "../remote.js";
-import { Modal, toast } from "../ui/feedback.js";
+import { Modal, markFields, toast } from "../ui/feedback.js";
 import { ic } from "../ui/icons.js";
 import { TABS, View, initials } from "./shell.js";
 /* ================================================================
@@ -48,6 +48,13 @@ function authError(root, msg){
   e.style.display = "flex"; $("span", e).textContent = msg;
 }
 
+/** Champs vides parmi [sélecteur, clé du libellé] : les nommer et les entourer. */
+function authMissing(root, fields){
+  const empty = fields.filter(f => !$(f[0], root).value.trim());
+  markFields(empty.map(f => $(f[0], root)));
+  authError(root, t("er.toFill", { fields: empty.map(f => t(f[1])).join(", ") }));
+}
+
 /** Message lisible pour les erreurs usuelles de Supabase Auth. */
 function authMessage(err){
   const code = err && (err.code || "");
@@ -62,7 +69,7 @@ function authMessage(err){
 
 async function remoteSignIn(){
   const mail = $("#li-mail").value.trim(), pass = $("#li-pass").value;
-  if (!mail || !pass) return authError(document, t("er.required"));
+  if (!mail || !pass) return authMissing(document, [["#li-mail", "auth.email"], ["#li-pass", "auth.password"]]);
   const resend = $("#li-resend");
   if (resend) resend.style.display = "none";
   try{ await Remote.signIn(mail, pass); }
@@ -165,8 +172,8 @@ function remoteSignUpModal(){
         const name = first.trim() && last.trim() ? personName(first, last) : "";
         const mail = $("#na-mail", root).value.trim();
         const pass = $("#na-pass", root).value;
-        if (!name || !mail || !pass) return authError(root, t("er.required"));
-        if (pass.length < 8) return authError(root, t("auth.passwordHint"));
+        if (!name || !mail || !pass) return authMissing(root, [["#na-first", "auth.firstName"], ["#na-last", "auth.lastName"], ["#na-mail", "auth.email"], ["#na-pass", "auth.password"]]);
+        if (pass.length < 8){ markFields([$("#na-pass", root)]); return authError(root, t("auth.passwordHint")); }
         let signedIn;
         const pro = isPro();
         try{ signedIn = await Remote.signUp(mail, pass, { first: personName(first, ""), last: personName("", last), full: name }, pro); }
@@ -296,8 +303,8 @@ function newAccountModal(){
         const name = first.trim() && last.trim() ? personName(first, last) : "";
         const pin  = $("#na-pin", root).value.trim();
         const err  = (m) => { const e = $("#na-err", root); e.style.display = "flex"; $("span", e).textContent = m; };
-        if (!name) return err(t("er.required"));
-        if (!/^\d{4}$/.test(pin)) return err(t("er.pinFormat"));
+        if (!name) return authMissing(root, [["#na-first", "auth.firstName"], ["#na-last", "auth.lastName"]]);
+        if (!/^\d{4}$/.test(pin)){ markFields([$("#na-pin", root)]); return err(t("er.pinFormat")); }
         if (Store.list("users").some(u => u.name.toLowerCase() === name.toLowerCase())) return err(t("er.pinTaken"));
         const role = isFirst ? "admin" : $("#na-role", root).value;
         const u = {

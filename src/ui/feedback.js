@@ -2,6 +2,8 @@ import { $, esc } from "../core.js";
 import { t } from "../i18n/index.js";
 import { ic } from "./icons.js";
 function toast(msg, kind){
+  /* Une seule erreur à la fois, et jamais deux fois le même message. */
+  Array.from($("#toasts").children || []).forEach(x => { if (x.textContent === msg || (kind === "crit" && x.classList.contains("crit"))) x.remove(); });
   const el = document.createElement("div");
   el.className = "toast" + (kind ? " " + kind : "");
   el.textContent = msg;
@@ -12,6 +14,21 @@ function toast(msg, kind){
   el.onclick = hide;
   setTimeout(hide, kind === "crit" ? 6000 : 2600);
 }
+
+/** Entoure les champs en cause, va au premier, et efface la marque dès qu'on y touche. */
+function markFields(els){
+  const list = els.filter(Boolean);
+  list.forEach(el => {
+    el.classList.add("miss"); el.setAttribute("aria-invalid", "true");
+    const ok = () => { el.classList.remove("miss"); el.removeAttribute("aria-invalid"); };
+    ["input", "change", "click"].forEach(ev => el.addEventListener(ev, ok, { once: true }));
+  });
+  const first = list[0]; if (!first) return;
+  first.scrollIntoView({ block: "center" });
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(first.tagName)) first.focus({ preventScroll: true });
+}
+/** Champ manquant : dire quoi faire et montrer où. */
+function needField(els, msg){ toast(msg, "crit"); markFields([].concat(els)); }
 
 /* ---------------- modal stack ---------------- */
 const Modal = {
@@ -41,4 +58,4 @@ const Modal = {
   isOpen(){ return !!$("#modal-root .scrim"); }
 };
 
-export { Modal, toast };
+export { Modal, markFields, needField, toast };

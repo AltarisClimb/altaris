@@ -16,7 +16,7 @@ import { sessionLoad } from "./domain/workload.js";
 import { LANG, LI, fmtDate, fmtDateLong, fmtNum, t } from "./i18n/index.js";
 import { body, render } from "./main.js";
 import { topo } from "./ui/brand.js";
-import { Modal, toast } from "./ui/feedback.js";
+import { Modal, needField, toast } from "./ui/feedback.js";
 import { ic } from "./ui/icons.js";
 import { PAIN_SITES, kpi, painLabel } from "./views/climber.js";
 import { exerciseModal, sendMessage } from "./views/library.js";
@@ -144,9 +144,9 @@ function rpeModal(id){
       $$("[data-exchk]", root).forEach(l => l.onclick = () => setTimeout(() => l.classList.toggle("on", $("input", l).checked), 0));
       $("[data-c]", root).onclick = () => Modal.close();
       $("#rpe-ok", root).onclick = async () => {
-        if (!rpe) return toast(t("er.required"), "crit");
+        if (!rpe) return needField($("#rpe-grid", root), t("er.needRpe"));
         const d = Number($("#rpe-dur", root).value) || 0;
-        if (d <= 0) return toast(t("er.number"), "crit");
+        if (d <= 0) return needField($("#rpe-dur", root), t("er.needDur"));
         const done = $$("[data-exchk]", root).filter(l => $("input", l).checked).map(l => l.dataset.exchk);
         await Store.put("sessions", s.id, Object.assign({}, s, {
           status: "done", rpe, actualMin: d, load: sessionLoad(rpe, d),
@@ -277,7 +277,7 @@ function blockEditor(userId, date, editId, copy){
       };
       $("#be-ok", root).onclick = async () => {
         const title = $("#be-title", root).value.trim();
-        if (!title) return toast(t("er.required"), "crit");
+        if (!title) return needField($("#be-title", root), t("er.needTitle"));
         if (!userId){ if (who) who.focus(); return toast(team.length ? t("co.pickClimber") : t("co.noAthletesD"), "crit"); }
         const id = ex ? ex.id : uid("s");
         await Store.put("sessions", id, Object.assign({}, ex || {}, {
@@ -371,7 +371,7 @@ function painModal(){
       $("#pn-eva", root).addEventListener("input", e => { eva = Number(e.target.value); $("#pn-ev", root).textContent = e.target.value; });
       $("[data-c]", root).onclick = () => Modal.close();
       $("#pn-ok", root).onclick = async () => {
-        if (!site) return toast(t("er.required"), "crit");
+        if (!site) return needField($("#pn-map", root), t("er.needSite"));
         const id = uid("p");
         await Store.put("pain", id, { id, userId: me.id, date: $("#pn-date", root).value, location: site,
           eva, onset: $("#pn-when", root).value, context: $("#pn-ctx", root).value.trim(),
