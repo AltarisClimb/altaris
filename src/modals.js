@@ -181,6 +181,21 @@ function blockEditor(userId, date, editId){
           '<span class="chip acc">' + esc(exName(e)) + '<button data-unpick="' + esc(id) + '">' + ic("x") + '</button></span>' : ""; }).join("")
       : '<span class="dim tiny">' + esc(t("g.none")) + '</span>';
     $$("[data-unpick]", root).forEach(b => b.onclick = () => { picked.delete(b.dataset.unpick); render_(root); });
+    $$("[data-xp]", root).forEach(b => { const on = picked.has(b.dataset.xp); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  };
+  /* Liste d'exercices : recherche sans accents, filtre par catégorie, un clic ajoute ou retire. */
+  const plain = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const list_ = (root) => {
+    const words = plain($("#be-q", root).value).split(/\s+/).filter(Boolean), cat = $("#be-cat", root).value;
+    const found = EXERCISES.filter(e => (!cat || e.cat === cat) &&
+      words.every(w => plain(exName(e) + " " + t("ex.cat." + e.cat) + " " + exField(e, "m")).includes(w)))
+      .sort((a, b) => EX_CATS.indexOf(a.cat) - EX_CATS.indexOf(b.cat));
+    $("#be-list", root).innerHTML = found.length ? found.map(e =>
+      '<button type="button" class="xp" data-xp="' + esc(e.id) + '"><span class="xp-c">' + ic("check") + '</span>' +
+        '<span class="gr"><b>' + esc(exName(e)) + '</b><span>' + esc(t("ex.cat." + e.cat)) + (exField(e, "dose") ? ' · ' + esc(exField(e, "dose")) : '') + '</span></span></button>').join("")
+      : '<p class="small muted" style="padding:14px">' + esc(t("co.noExFound")) + '</p>';
+    $$("[data-xp]", root).forEach(b => b.onclick = () => { const id = b.dataset.xp; picked.has(id) ? picked.delete(id) : picked.add(id); render_(root); });
+    render_(root);
   };
   Modal.open({
     title: ex ? t("g.edit") : t("co.assignBlock"), wide: true,
@@ -212,11 +227,10 @@ function blockEditor(userId, date, editId){
         '<div class="row tight">' + routines.map(r => '<button class="filt" data-routine="' + esc(r.id) + '">' + esc(r.name) + '</button>').join("") + '</div></div>' : '') +
       '<div class="stack sm"><span class="eyebrow">' + esc(t("co.pickExercises")) + '</span>' +
         '<div class="row tight" id="be-ex"></div>' +
-        '<span class="unit"><select class="inp" id="be-pick">' +
-          EX_CATS.map(c => '<optgroup label="' + esc(t("ex.cat."+c)) + '">' +
-            EXERCISES.filter(e => e.cat === c).map(e => '<option value="' + esc(e.id) + '">' + esc(exName(e)) + '</option>').join("") +
-          '</optgroup>').join("") + '</select>' +
-          '<button class="u" id="be-add" style="cursor:pointer;color:var(--accent);font-weight:600">' + esc(t("g.add")) + '</button></span>' +
+        '<div class="xp-bar"><input class="inp" type="search" id="be-q" placeholder="' + esc(t("co.searchEx")) + '" aria-label="' + esc(t("co.searchEx")) + '">' +
+          '<select class="inp" id="be-cat" aria-label="' + esc(t("co.allCats")) + '"><option value="">' + esc(t("co.allCats")) + '</option>' +
+            EX_CATS.filter(c => EXERCISES.some(e => e.cat === c)).map(c => '<option value="' + c + '">' + esc(t("ex.cat."+c)) + '</option>').join("") + '</select></div>' +
+        '<div class="xp-list" id="be-list" role="group" aria-label="' + esc(t("co.pickExercises")) + '"></div>' +
       '</div>' +
     '</div>',
     footer: '<button class="btn ghost" data-c>' + esc(t("g.cancel")) + '</button>' +
@@ -224,7 +238,9 @@ function blockEditor(userId, date, editId){
       '<button class="btn" id="be-routine">' + esc(t("ex.saveRoutine")) + '</button>' +
       '<button class="btn pri" id="be-ok">' + ic("check") + esc(t("g.save")) + '</button>',
     onMount(root){
-      render_(root);
+      list_(root);
+      $("#be-q", root).addEventListener("input", () => list_(root));
+      $("#be-cat", root).onchange = () => list_(root);
       /* Changer de grimpeur propose son heure habituelle, sauf si le coach a déjà réglé l'heure. */
       const who = $("#be-who", root);
       let timeSet = !!ex;
@@ -234,7 +250,6 @@ function blockEditor(userId, date, editId){
         if (!timeSet) $("#be-time", root).value = usualTime($("#be-date", root).value || today());
       };
       $("#be-int", root).addEventListener("input", e => $("#be-iv", root).textContent = e.target.value);
-      $("#be-add", root).onclick = () => { picked.add($("#be-pick", root).value); render_(root); };
       $$("[data-routine]", root).forEach(b => b.onclick = () => {
         const r = Store.get("routines", b.dataset.routine); if (!r) return;
         (r.exerciseIds||[]).forEach(id => picked.add(id));
