@@ -56,7 +56,7 @@ function stats(r){
   if (r.sends) s.push([String(r.sends), t("rc.sends")]);
   if (r.bestRoute) s.push([sportLabel(r.bestRoute, EN()), t("rc.bestRoute")]);
   if (r.bestBoulder) s.push([boulderLabel(r.bestBoulder, EN()), t("rc.bestBoulder")]);
-  if (r.tests) s.push([String(r.tests), t("rc.tests")]);
+  if (r.tests) s.push([String(r.tests), t("rc.tests", { n: r.tests })]);
   return s;
 }
 function recordLines(r){

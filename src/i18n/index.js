@@ -47,6 +47,9 @@ function t(key, vars){
   let s = d[key];
   if (s == null) s = DICTS[FALLBACK][key];
   if (s == null) s = key;
+  /* {n|séance|séances} : l'accord suit la variable n (en français, 0 et 1 sont au singulier). */
+  if (vars) s = s.replace(/\{(\w+)\|([^|}]*)\|([^}]*)\}/g, (m, k, one, many) =>
+    !(k in vars) ? many : (LANG === "en" ? Number(vars[k]) === 1 : Math.abs(Number(vars[k])) < 2) ? one : many);
   if (vars) for (const k in vars) s = s.replace(new RegExp("\\{" + k + "\\}", "g"), vars[k]);
   return s;
 }
