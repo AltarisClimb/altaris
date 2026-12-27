@@ -196,8 +196,31 @@ dessus ; seul ce JPEG part, dans le bucket privé `pro-docs`
 - Le choix « pro » à l'inscription n'est qu'une préférence d'écran
   (`user_metadata.wants_coach`) : il ne donne aucun droit.
 - Les pièces sont **conservées** après la décision (preuve de la
-  vérification). Elles sont effacées par l'appli quand un admin supprime le
-  compte (Storage ne suit pas la cascade de la base).
+  vérification). Elles sont effacées quand un admin, ou la personne elle-même,
+  supprime le compte (Storage ne suit pas la cascade de la base).
+
+### Supprimer son compte
+
+Chacun peut supprimer son propre compte (Profil → Confidentialité & données).
+L'Edge Function `delete-account` fait tout, dans cet ordre :
+
+1. refus si la personne est le dernier admin actif, ou si un abonnement Stripe
+   se renouvelle encore (l'appli renvoie vers l'espace de facturation). Un
+   abonnement déjà résilié mais pas encore terminé est arrêté tout de suite ;
+2. fichiers de `media` et `pro-docs`, par l'API Storage ;
+3. `delete_my_account()` (migration `20261013000000`) : le compte de
+   l'appelant, jamais un autre. Elle refait les vérifications et refuse tant
+   qu'il reste un fichier.
+
+Mise en place : appliquer la migration, puis
+
+```bash
+npx supabase functions deploy delete-account
+```
+
+Avec Stripe, le secret `STRIPE_SECRET_KEY` (voir « Abonnement en ligne ») est
+nécessaire. La fiche client et les factures restent chez Stripe : à traiter
+dans la politique de conservation (§7).
 
 ### Notifications et abonnement d'agenda (Edge Functions)
 

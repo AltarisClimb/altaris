@@ -500,6 +500,24 @@ const Remote = {
     if (error) throw error;
   },
 
+  /** Suppression de son propre compte (Edge Function delete-account : abonnement, fichiers,
+   *  puis compte). Refus : erreur avec code "subscription", "last_admin"… */
+  async deleteMyAccount(){
+    const { data, error } = await this.client.functions.invoke("delete-account", { body: {} });
+    if (!error && data && data.deleted) return;
+    let code = null;
+    try{ code = (await error.context.json()).error; }catch(e){ /* réseau coupé ou fonction absente */ }
+    throw Object.assign(new Error(code || "account deletion failed"), { code });
+  },
+  /** Cet appareil ne reçoit plus de notifications (l'abonnement côté serveur part avec le compte). */
+  async forgetPush(){
+    try{
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
+    }catch(e){ /* notifications non prises en charge */ }
+  },
+
   async updateProfile(id, patch){
     /* Une ligne refusée par la RLS ne renvoie pas d'erreur, juste zéro ligne. */
     const { data, error } = await this.client.from("profiles").update(patch).eq("id", id).select("id");
