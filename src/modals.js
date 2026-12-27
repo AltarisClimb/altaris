@@ -38,6 +38,7 @@ function sessionSheet(id){
   const isCoach = me.role === "coach" || me.role === "admin";
   const u = Store.get("users", s.userId);
   const exs = (s.exercises||[]).map(exById).filter(Boolean);
+  const canStart = s.status === "planned" && s.userId === me.id && s.type !== "rest" && !s.retest;
   Modal.open({
     title: s.title, wide: true,
     body: '<div class="stack">' +
@@ -68,7 +69,9 @@ function sessionSheet(id){
       (s.status === "done" && s.userId === me.id ? '<button class="btn ghost" data-share>' + ic("send") + esc(t("sh.share")) + '</button>' : '') +
       (s.status === "done" && s.userId === me.id ? '<button class="btn ghost" data-vid>' + ic("video") + esc(t("vd.send")) + '</button>' : '') +
       (isCoach ? '<button class="btn" data-edit>' + ic("edit") + esc(t("g.edit")) + '</button>' : '') +
-      (s.status !== "done" && !isCoach ? '<button class="btn pri" data-val>' + ic("check") + esc(t("ov.validate")) + '</button>' : '') +
+      (s.status !== "done" && !isCoach ? '<button class="btn' + (canStart ? '' : ' pri') + '" data-val>' + ic("check") + esc(t("ov.validate")) + '</button>' : '') +
+      /* Même action que le bouton Démarrer d'« Aujourd'hui » (actions.js). */
+      (canStart ? '<button class="btn pri" data-go data-act="play-start" data-v="' + esc(s.id) + '">' + ic("play") + esc(t("td.start")) + '</button>' : '') +
       (s.status === "planned" && isCoach ? '<button class="btn danger" data-miss>' + esc(t("cal.markMissed")) + '</button>' : ''),
     onMount(root){
       $("[data-c]", root).onclick = () => Modal.close();
@@ -84,6 +87,7 @@ function sessionSheet(id){
       };
       mountReview(root, s, () => Modal.close());
       const e = $("[data-edit]", root); if (e) e.onclick = () => { Modal.close(); blockEditor(s.userId, s.date, s.id); };
+      const go = $("[data-go]", root); if (go) go.onclick = () => Modal.close();
       const v = $("[data-val]", root); if (v) v.onclick = () => { Modal.close(); rpeModal(s.id); };
       const m = $("[data-miss]", root); if (m) m.onclick = async () => {
         await Store.put("sessions", s.id, Object.assign({}, s, { status:"missed" }));

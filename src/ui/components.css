@@ -276,6 +276,8 @@ table.dt tbody tr:hover{background:var(--surface-2)}
 .modal>.body{padding:17px; overflow-y:auto; flex:1 1 auto; -webkit-overflow-scrolling:touch}
 .modal>footer{display:flex; gap:9px; padding:13px 17px calc(13px + env(safe-area-inset-bottom)); border-top:1px solid var(--line-soft); flex:none}
 .modal>footer .btn{flex:1 1 auto}
+/* Téléphone : les boutons passent à la ligne au lieu de sortir de l'écran. */
+@media(max-width:560px){.modal>footer{flex-wrap:wrap}}
 
 /* ---------- toast ---------- */
 #toasts{position:fixed; z-index:300; left:50%; transform:translateX(-50%); bottom:78px;
