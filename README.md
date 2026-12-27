@@ -293,14 +293,18 @@ demanderont leurs propres tables.
 
 ### Abonnement en ligne (Stripe)
 
-Trois fonctions : `checkout` (page de paiement), `billing-portal` (carte,
-factures, changement de formule, résiliation) et `stripe-webhook` (seule à
-changer la formule d'un grimpeur, d'après Stripe). Sans elles, le bouton
-« S'abonner » envoie une demande à l'admin comme avant.
+Cinq fonctions : `checkout` (récapitulatif, enregistrement de la commande, page
+de paiement), `billing-portal` (carte, factures), `stripe-webhook` (seule à
+changer la formule d'un grimpeur, d'après Stripe), `contract` (rétractation et
+résiliation) et `contract-jobs` (reprises et rappels, toutes les heures). Sans
+elles, le bouton « S'abonner » envoie une demande à l'admin comme avant.
 
 1. Dans Stripe : créer un produit par formule (Standard, Premium), chacun avec
    un prix mensuel et un prix annuel récurrents ; noter les quatre identifiants `price_…`. Activer le
-   portail client (Settings → Billing → Customer portal).
+   portail client (Settings → Billing → Customer portal) avec la carte et les factures, et y
+   **désactiver l'annulation d'abonnement** : elle se fait dans l'application, qui envoie la
+   confirmation exigée par la loi. Désactiver aussi le **changement de formule** tant qu'il ne
+   passe pas par le récapitulatif (voir « À savoir » plus bas).
 2. Webhook (Developers → Webhooks) vers
    `https://bunfdvzedeosliwylbzn.supabase.co/functions/v1/stripe-webhook`,
    événements `checkout.session.completed`, `customer.subscription.created`,
@@ -311,10 +315,17 @@ changer la formule d'un grimpeur, d'après Stripe). Sans elles, le bouton
 ```bash
 npx supabase secrets set STRIPE_SECRET_KEY=<sk_…> STRIPE_WEBHOOK_SECRET=<whsec_…> \
   STRIPE_PRICE_STANDARD=<price_… mensuel> STRIPE_PRICE_PREMIUM=<price_… mensuel>   STRIPE_PRICE_STANDARD_YEAR=<price_… annuel> STRIPE_PRICE_PREMIUM_YEAR=<price_… annuel>
+npx supabase secrets set SELLER_IDENTITY="<raison sociale, adresse, e-mail>"
 npx supabase functions deploy checkout
 npx supabase functions deploy billing-portal
+npx supabase functions deploy contract
 npx supabase functions deploy stripe-webhook --no-verify-jwt
+npx supabase functions deploy contract-jobs --no-verify-jwt
 ```
+
+   Ces fonctions utilisent aussi `BREVO_API_KEY`, `MAIL_FROM`, `SITE_URL` et `CRON_SECRET`
+   (voir « Relances » et « Notifications »). **Appliquer d'abord la migration**
+   `20261014000000_subscription_contracts.sql`, puis les fonctions, puis l'application.
 
 4. Les prix affichés dans l'appli : `PLAN_PRICES` dans `src/config.js`
    (par formule, mensuel et annuel). Le tarif de lancement se fait par un code
@@ -323,6 +334,70 @@ npx supabase functions deploy stripe-webhook --no-verify-jwt
 Tester d'abord en **mode test** Stripe (clés `sk_test_…`, carte 4242 4242 4242 4242).
 Quand un abonnement se termine, le grimpeur repasse en « essai terminé » :
 ses données restent, l'entraînement se ferme.
+
+### Commande, rétractation, résiliation (droit de la consommation)
+
+| Étape | Où | Ce que fait le serveur |
+|---|---|---|
+| Récapitulatif avant paiement | Profil → Voir les formules → S'abonner | `checkout` lit le prix chez Stripe et enregistre la commande dans `subscription_orders` : prix, version des conditions, demande expresse de démarrage immédiat (case non cochée) et sa date |
+| « Renoncer au contrat ici » | bas de chaque écran, profil, e-mail de confirmation, `/?contract=withdraw` | `give_notice()` enregistre et date la déclaration ; `contract` arrête l'abonnement, calcule le remboursement, envoie l'accusé de réception |
+| « Résilier votre contrat » | bas de chaque écran, profil, `/?contract=cancel` | même chemin ; fin à l'échéance déjà payée, e-mail avec la date de fin |
+| Rappel avant un renouvellement annuel | e-mail | `contract-jobs`, dès deux mois avant la date limite, jamais à moins d'un mois |
+
+- **Case cochée :** la formule s'ouvre au paiement. **Case non cochée :** Stripe
+  démarre l'abonnement après le délai (`trial_end`), rien n'est débité avant.
+  La page de Stripe présente cette attente comme une période d'essai.
+- **Montant rendu :** prix payé moins la part des jours entiers écoulés, et
+  seulement si la case était cochée ; sinon tout est rendu.
+- **Délai :** 14 jours à partir du lendemain, reporté au jour ouvrable suivant
+  (jours fériés de métropole), à l'heure de Paris.
+- **En cas de panne** de Stripe ou de Brevo, la déclaration compte déjà.
+  `contract-jobs` termine le reste ; au bout d'une heure, l'admin la voit dans
+  « À traiter ».
+- **Les preuves ne se modifient pas**, même avec la clé `service_role`, et
+  restent après la suppression du compte, sans lien avec lui.
+
+**Remboursements : automatiques** (décidé le 27/12/2026). Dès la rétractation,
+l'application arrête l'abonnement et rembourse par Stripe, sur la carte
+utilisée. L'admin ne voit que les échecs, dans « À traiter ». S'il rembourse
+alors à la main dans Stripe (au moins le montant dû), la reprise suivante le reconnaît et ne paie pas
+deux fois. Le calcul tient dans une seule fonction, `refundOf()`
+(`_shared/contract.js`) : si la relecture juridique change la règle, modifier
+aussi les conditions (section 9) et `wd.owed`. Un remboursement accepté puis
+rejeté plus tard par la banque n'apparaît que dans Stripe.
+
+La tâche horaire, dans le SQL Editor (remplacer le secret) :
+
+```sql
+select cron.schedule('altaris-contracts', '7 * * * *', $$
+  select net.http_post(
+    url := 'https://bunfdvzedeosliwylbzn.supabase.co/functions/v1/contract-jobs',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', '<CRON_SECRET>'),
+    body := '{}'::jsonb)
+$$);
+```
+
+À essayer en mode test Stripe avant la mise en vente : une commande avec et sans
+la case, une rétractation, une résiliation, et un renouvellement annuel avec une
+« test clock ».
+
+À savoir, et à faire relire :
+- **Légifrance n'a pas pu être lu** (accès automatisé refusé, le 27 décembre
+  2026). Les libellés viennent de l'INC, de service-public et de cabinets
+  d'avocats. À vérifier sur le texte officiel : L221-5, L221-14, L221-21,
+  L221-25, L215-1, L215-1-1, D215-1 à D215-3, D221-5. En particulier, le
+  délai de l'accusé de réception et la liste exacte des champs de la
+  résiliation (date souhaitée ?).
+- Le bouton final est celui de Stripe. « Obligation de paiement » y est rappelé
+  par un texte, pas par le bouton lui-même.
+- Le texte complet des conditions n'est pas joint à l'e-mail de confirmation :
+  il y a un lien. Un lien peut ne pas suffire comme « support durable ».
+- Changer de formule dans le portail Stripe est une nouvelle commande, sans
+  récapitulatif ni demande expresse : à laisser désactivé pour l'instant.
+- Si le rappel annuel n'est pas parti à temps, la personne peut arrêter à tout
+  moment après le renouvellement et se faire rembourser : à traiter à la main.
+- La règle du rappel ne vise pas clairement les abonnements mensuels, dont la
+  durée est trop courte pour la fenêtre légale : à confirmer.
 
 ### Relances (série en jeu, e-mail du lundi)
 
@@ -365,8 +440,9 @@ Rappel des points signalés lors de la livraison :
 - [ ] Politique de conservation et de suppression des données (durées à fixer dans `LEGAL_INFO`, puis purges automatiques à écrire)
 - [ ] Compléter `LEGAL_INFO` et faire relire les pages légales par un professionnel du droit
 - [x] Âge minimum : 18 ans (`MIN_AGE`), décidé le 27/12/2026. Le baisser demanderait un parcours à part : en dessous de 18 ans il faut l'accord des parents pour l'abonnement et, avant 15 ans, pour les données
-- [ ] Rétractation en ligne (« Renoncer au contrat ici »), résiliation en ligne et demande de démarrage immédiat avant paiement : annoncées dans les conditions, pas encore dans l'application
-- [ ] Rappel par e-mail avant le renouvellement d'un abonnement annuel
+- [x] Rétractation et résiliation en ligne, demande de démarrage immédiat avant paiement, rappel avant un renouvellement annuel (§5)
+- [ ] Les essayer en mode test Stripe, puis comparer les libellés au texte officiel (§5, « À savoir, et à faire relire »)
+- [ ] Fixer la durée de conservation des commandes, rétractations et résiliations, gardées après la suppression du compte (`keepProof`), et écrire leur purge
 - [ ] Faire accepter les conditions aux comptes déjà créés ou invités
 - [ ] Remplacer meet.jit.si (transfert hors UE)
 - [ ] Vérifier si l'hébergement de données de santé pour le compte de tiers déclenche la certification **HDS** en France

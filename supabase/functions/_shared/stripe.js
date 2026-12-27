@@ -2,6 +2,8 @@
 // Plain JS (WebCrypto + fetch) so Node's test runner covers it too (tests/stripe.test.js).
 
 const API = "https://api.stripe.com/v1/";
+/* Pinned: the shape of the answers must not depend on the version set in the Stripe account. */
+const VERSION = "2025-03-31.basil";
 
 /** Flatten { a: { b: 1 }, list: [{ x: 2 }] } into Stripe's form encoding (a[b]=1&list[0][x]=2). */
 export function formEncode(obj, prefix, out) {
@@ -15,10 +17,12 @@ export function formEncode(obj, prefix, out) {
   return out ? parts : parts.join("&");
 }
 
-export async function stripe(secret, method, path, params) {
+/** `key`: idempotency key, for a POST that must not be done twice. */
+export async function stripe(secret, method, path, params, key) {
   const res = await fetch(API + path, {
     method,
-    headers: { Authorization: "Bearer " + secret, "Content-Type": "application/x-www-form-urlencoded" },
+    headers: { Authorization: "Bearer " + secret, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": VERSION,
+      ...(key ? { "Idempotency-Key": key } : {}) },
     body: method === "GET" ? undefined : formEncode(params || {}),
   });
   const data = await res.json();
@@ -51,14 +55,22 @@ export async function verifySignature(payload, header, secret, tolerance, nowSec
   return sigs.some((s) => safeEqual(s, mac));
 }
 
+/** Plan sold at this price, or null. */
+export function planOfPrice(priceId, prices) {
+  const has = (list) => !!priceId && [].concat(list || []).includes(priceId);
+  return has(prices.premium) ? "premium" : has(prices.standard) ? "standard" : null;
+}
+/** Price bought by a subscription. */
+export const priceOf = (sub) => (sub && sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price) || null;
+
 /**
  * What a subscription means for the profile: the plan bought while it is in
  * good standing; once it ends, back to an expired trial (training closed, data kept).
+ * `waiting`: ordered without asking for an immediate start, so the plan is not open yet.
  */
 export function planFromSubscription(sub, prices) {
-  const priceId = sub && sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price && sub.items.data[0].price.id;
-  const has = (list) => !!priceId && [].concat(list || []).includes(priceId);
-  const plan = has(prices.premium) ? "premium" : has(prices.standard) ? "standard" : null;
+  const plan = planOfPrice((priceOf(sub) || {}).id, prices);
   const live = ["active", "trialing", "past_due"].includes(sub && sub.status);
-  return { plan: live && plan ? plan : "trial", status: (sub && sub.status) || "canceled", ended: !live || !plan };
+  const waiting = !!sub && sub.status === "trialing" && !!sub.metadata && sub.metadata.start_now === "0";
+  return { plan: live && plan ? plan : "trial", status: (sub && sub.status) || "canceled", ended: !live || !plan, ...(waiting ? { waiting } : {}) };
 }

@@ -105,9 +105,11 @@ VAT status of the prices: {priceTax}. The full content of each plan is shown in 
 
 ## 6. Ordering and payment
 - Choose a plan and a period (month or year) in your profile, then “Subscribe”.
-- The Stripe payment page shows the plan, price and period again. You can still correct your choice or leave.
-- The contract is formed when you confirm the payment. **Confirming means you have to pay.**
+- A summary shows the plan, price, term, automatic renewal and your right of withdrawal. There you can expressly ask for the service to start right away. You can still correct your choice or leave.
+- “Order with obligation to pay” opens the Stripe payment page. The contract is formed when you confirm the payment. **Confirming means you have to pay.**
 - A confirmation is sent to you by email.
+
+If you do not ask for the service to start right away, your plan opens after the end of the withdrawal period (section 9), on the date shown in the summary. The first payment is taken that day.
 
 Payment is by bank card. Stripe stores your card; we never see or store its number. The contract is offered in French and English; if they differ, the French version prevails.
 
@@ -134,7 +136,7 @@ To withdraw, either:
 
 We send you an acknowledgement by email without delay. We refund you within 14 days of being told of your decision, using the same means of payment and at no cost to you.
 
-**If you expressly asked for the service to start before the end of the 14 days**, you owe an amount in proportion to the service provided until you withdrew. Without that express request, you owe nothing.
+**If you expressly asked for the service to start before the end of the 14 days**, you owe an amount in proportion to the service provided until you withdrew: the price paid, divided by the number of days in the period and multiplied by the number of full days gone. Without that express request, you owe nothing.
 
 **Withdrawal form**
 (Complete and return this form only if you wish to withdraw from the contract.)
@@ -205,7 +207,7 @@ Role of the coaches: {coachStatus}.
 - **Climber profile:** sex, year of birth, height, level, discipline, years of practice, availability, goals, gear.
 - **Training:** planned and completed sessions, duration, perceived effort, loads, comments, logbook, session templates, written and voice feedback from the coach.
 - **Exchanges (Premium):** messages, videos sent for analysis, video call bookings.
-- **Subscription:** customer identifier and subscription status at Stripe. The card number stays with Stripe.
+- **Subscription:** customer identifier and subscription status at Stripe; your orders, withdrawals and cancellations (name, email, dates, amounts). The card number stays with Stripe.
 - **Calendar:** a private link to your sessions, if you create one. Anyone who has this link can read them; you can reset it.
 
 **With your consent** (legal basis: consent, which you can withdraw at any time):
@@ -238,7 +240,7 @@ This means the **pain** you report (area, intensity, context) and the **results 
 -- **Supabase** (Singapore): accounts, database and files. Hosting region: {dbRegion}.
 -- **Vercel** (United States): website hosting; receives your IP address when you open the site.
 -- **Stripe** (Stripe Payments Europe, Limited, Ireland): payment and invoices; receives your name, email and card. Stripe also uses some data for its own purposes, notably against fraud.
--- **Brevo** (France): sends the Monday email; receives your name, email and session summary.
+-- **Brevo** (France): sends the Monday email and the emails about your subscription; receives your name, email, session summary and contract details.
 -- **Account emails** (confirmation, password): {smtp}.
 -- **Jitsi Meet** (8x8, Inc., United States): video calls. The call opens on meet.jit.si, which receives your IP address, picture and sound, and the name you type there. We only pass on the random name of the room.
 -- **Your device's notification service** (Apple, Google, Mozilla…), if you turn notifications on. Their content is encrypted.
@@ -259,7 +261,7 @@ You can ask for a copy of these safeguards at {privacyContact}.
 - **Messages, videos and voice messages:** {keepMessages}, and at the latest until the account is deleted.
 - **Coaches' documents:** {keepProDocs}, and at the latest until the account is deleted.
 - **Invoices and accounting records:** 10 years, as the law requires.
-- **Proof of acceptance of the terms:** {keepProof}.
+- **Proof of acceptance of the terms, orders, withdrawals and cancellations:** {keepProof}. Orders, withdrawals and cancellations are kept even after the account is deleted, as proof of the contract.
 - **Technical and sending logs:** {keepLogs}.
 - **Backups:** {keepBackups}. Erased data may remain there until they are replaced.
 

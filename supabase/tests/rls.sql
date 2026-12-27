@@ -504,6 +504,80 @@ select t.as(null);
 delete from auth.users where id in (:L1, :L2, :L3);
 select t.ok('the acceptance goes away with the account', (select count(*) from terms_acceptances) = 0);
 
+-- ================= subscription contracts: orders, withdrawal, cancellation
+\set C1 '''00000000-0000-0000-0000-000000000811'''
+\set C2 '''00000000-0000-0000-0000-000000000812'''
+\set O1 '''00000000-0000-0000-0000-0000000008a1'''
+\set O2 '''00000000-0000-0000-0000-0000000008a2'''
+\set O3 '''00000000-0000-0000-0000-0000000008a3'''
+insert into auth.users (id, email) values (:C1, 'c1@x'), (:C2, 'c2@x');
+update profiles set teacher_id = :T1 where id = :C1;
+-- As the Edge Functions do (service role): O1 can still be withdrawn from (last day today), O2 no longer, O3 was never paid.
+insert into subscription_orders (id, user_id, plan, period, amount, terms_version, start_now, stripe_subscription_id, concluded_at, withdraw_until, status) values
+ (:O1, :C1, 'premium', 'year', 49000, 'v1', true, 'sub_1', now() - interval '14 days', (now() at time zone 'Europe/Paris')::date, 'active'),
+ (:O2, :C1, 'standard', 'month', 990, 'v1', false, 'sub_2', now() - interval '15 days', (now() at time zone 'Europe/Paris')::date - 1, 'active');
+insert into subscription_orders (id, user_id, plan, period, amount, terms_version, start_now) values (:O3, :C1, 'standard', 'month', 990, 'v1', false);
+select t.ok('the express request is dated by the server', (select requested_at > now() - interval '1 minute' from subscription_orders where id = :O1));
+select t.err('the express request cannot be rewritten, even by the service role', 'update subscription_orders set start_now = true where id = ' || quote_literal(:O2));
+select t.err('nor its date', 'update subscription_orders set requested_at = now() - interval ''1 year'' where id = ' || quote_literal(:O1));
+select t.err('nor the end of the withdrawal period', 'update subscription_orders set withdraw_until = withdraw_until - 5 where id = ' || quote_literal(:O1));
+select t.err('a contract cannot be given to someone else', 'update subscription_orders set user_id = ' || quote_literal(:C2) || ' where id = ' || quote_literal(:O1));
+select t.err('a concluded contract always has a withdrawal deadline', 'update subscription_orders set concluded_at = now() where id = ' || quote_literal(:O3));
+
+select t.as(:C1); set role authenticated;
+select t.ok('a climber reads their own contracts', (select count(*) from subscription_orders) = 3);
+select t.err('a climber cannot write an order', 'insert into subscription_orders (user_id, plan, period, amount) values (' || quote_literal(:C1) || ', ''standard'', ''month'', 1)');
+select t.err('a climber cannot change an order', 'update subscription_orders set withdraw_until = ''2099-01-01''');
+select t.err('a climber cannot write a declaration directly', 'insert into subscription_notices (order_id, user_id, kind, name, email, given_at) values (' || quote_literal(:O2) || ', ' || quote_literal(:C1) || ', ''withdrawal'', ''C'', ''c1@x.fr'', now() - interval ''10 days'')');
+select t.err('no withdrawal after the last day', 'select give_notice(' || quote_literal(:O2) || ', ''withdrawal'', ''C One'', ''c1@x.fr'')');
+select t.err('nothing to withdraw from before payment', 'select give_notice(' || quote_literal(:O3) || ', ''withdrawal'', ''C One'', ''c1@x.fr'')');
+select t.err('a withdrawal needs a name', 'select give_notice(' || quote_literal(:O1) || ', ''withdrawal'', '' '', ''c1@x.fr'')');
+select t.err('and an address for the acknowledgement', 'select give_notice(' || quote_literal(:O1) || ', ''withdrawal'', ''C One'', ''nowhere'')');
+select t.err('unknown declarations are refused', 'select give_notice(' || quote_literal(:O1) || ', ''refund'', ''C One'', ''c1@x.fr'')');
+select t.ok('withdrawal accepted on the last day, dated by the server',
+  (select kind = 'withdrawal' and name = 'C One' and given_at > now() - interval '1 minute' and settled_at is null from give_notice(:O1, 'withdrawal', ' C One ', 'c1@x.fr')));
+select t.ok('withdrawing twice gives back the same declaration',
+  (select n.name = 'C One' from give_notice(:O1, 'withdrawal', 'Other', 'other@x.fr') n));
+select t.ok('and records only one', (select count(*) from subscription_notices) = 1);
+select t.err('no cancellation after a withdrawal', 'select give_notice(' || quote_literal(:O1) || ', ''cancellation'', ''C One'', ''c1@x.fr'')');
+select t.ok('cancellation accepted at any time', (select kind = 'cancellation' from give_notice(:O2, 'cancellation', 'C One', 'c1@x.fr')));
+select t.ok('cancelling twice gives back the same declaration', (select n.name = 'C One' from give_notice(:O2, 'cancellation', 'Other', 'c1@x.fr') n));
+select t.err('a climber cannot change their declaration', 'update subscription_notices set refund_amount = 49000');
+select t.err('nor erase it', 'delete from subscription_notices');
+reset role;
+select t.err('a declaration cannot be rewritten, even by the service role', 'update subscription_notices set given_at = now() - interval ''1 day''');
+-- Stripe followed, then the end was undone (Dashboard): cancelling again is a new declaration.
+update subscription_notices set settled_at = now() where order_id = :O2;
+select t.as(:C1); set role authenticated;
+select t.ok('once undone, a new cancellation is accepted', (select n.settled_at is null from give_notice(:O2, 'cancellation', 'C One', 'c1@x.fr') n));
+reset role;
+update subscription_orders set status = 'canceled', ends_at = now() where id = :O2;
+update subscription_notices set settled_at = now() where order_id = :O2;
+
+select t.as(:C2); set role authenticated;
+select t.ok('someone else sees no contract', (select count(*) from subscription_orders) = 0 and (select count(*) from subscription_notices) = 0);
+select t.err('nor can they cancel it', 'select give_notice(' || quote_literal(:O2) || ', ''cancellation'', ''X'', ''x@x.fr'')');
+reset role;
+select t.as(:T1); set role authenticated;
+select t.ok('their coach sees no contract', (select count(*) from subscription_orders) = 0 and (select count(*) from subscription_notices) = 0);
+reset role;
+select t.as(:A); set role authenticated;
+select t.ok('an admin sees contracts and declarations', (select count(*) from subscription_orders) = 3 and (select count(*) from subscription_notices) = 3);
+select t.err('an admin cannot change a contract', 'update subscription_orders set start_now = true');
+reset role;
+-- A climber who became a coach keeps the right to cancel.
+update profiles set role = 'teacher', teacher_id = null where id = :C1;
+insert into subscription_orders (user_id, plan, period, amount, stripe_subscription_id, concluded_at, withdraw_until, status)
+  values (:C1, 'standard', 'month', 990, 'sub_4', now() - interval '60 days', current_date - 46, 'active');
+select t.as(:C1); set role authenticated;
+select t.ok('a former climber can still cancel', (select n.kind = 'cancellation' from give_notice((select id from subscription_orders where stripe_subscription_id = 'sub_4'), 'cancellation', 'C One', 'c1@x.fr') n));
+reset role;
+select t.as(null);
+delete from auth.users where id in (:C1, :C2);
+select t.ok('the evidence outlives the account, without a link to it',
+  (select count(*) from subscription_orders where user_id is null) = 4 and (select count(*) from subscription_notices where user_id is null) = 4);
+delete from subscription_notices; delete from subscription_orders;
+
 -- ================= anon
 select t.as(null); set role anon;
 select t.err('anon cannot use the directory', 'select count(*) from directory()');
@@ -515,4 +589,7 @@ select t.err('anon cannot read messages', 'select count(*) from messages');
 select t.err('anon cannot read calendar tokens', 'select count(*) from calendar_tokens');
 select t.err('anon cannot read coach applications', 'select count(*) from coach_applications');
 select t.err('anon cannot read terms acceptances', 'select count(*) from terms_acceptances');
+select t.err('anon cannot read contracts', 'select count(*) from subscription_orders');
+select t.err('anon cannot read declarations', 'select count(*) from subscription_notices');
+select t.err('anon cannot declare anything', 'select give_notice(gen_random_uuid(), ''cancellation'', ''X'', ''x@x.fr'')');
 reset role;

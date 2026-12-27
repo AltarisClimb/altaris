@@ -1,17 +1,14 @@
 // POST /functions/v1/stripe-webhook  (called by Stripe, deployed with --no-verify-jwt)
-// The Stripe signature is the check. Keeps profiles.plan in line with the subscription:
-// bought plan while active, back to an expired trial when it ends.
-// Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_STANDARD[_YEAR], STRIPE_PRICE_PREMIUM[_YEAR].
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { planFromSubscription, stripe, verifySignature } from "../_shared/stripe.js";
-
-const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const env = (k: string) => Deno.env.get(k) || null;
-const prices = { standard: [env("STRIPE_PRICE_STANDARD"), env("STRIPE_PRICE_STANDARD_YEAR")],
-                 premium: [env("STRIPE_PRICE_PREMIUM"), env("STRIPE_PRICE_PREMIUM_YEAR")] };
+// The Stripe signature is the check. Keeps profiles.plan in line with the subscription
+// (bought plan while active, back to an expired trial when it ends; whatever the role: a
+// climber who became a coach may still have a subscription running) and the contract
+// (subscription_orders), then sends the order confirmation.
+// Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_STANDARD[_YEAR], STRIPE_PRICE_PREMIUM[_YEAR],
+// BREVO_API_KEY, MAIL_FROM, SITE_URL, SELLER_IDENTITY.
+import { admin, prices, sendConfirmation, stripe, syncSubscription } from "../_shared/contract-server.ts";
+import { planFromSubscription, verifySignature } from "../_shared/stripe.js";
 
 async function apply(sub: any) {
-  const secret = Deno.env.get("STRIPE_SECRET_KEY")!;
   let userId = sub.metadata?.user_id;
   if (!userId) {
     const { data } = await admin.from("profiles").select("id").eq("stripe_customer_id", sub.customer).maybeSingle();
@@ -19,11 +16,20 @@ async function apply(sub: any) {
   }
   if (!userId) return;
   // Always read the current state from Stripe (events can arrive out of order).
-  const cur = await stripe(secret, "GET", "subscriptions/" + sub.id);
+  const cur = await stripe("GET", "subscriptions/" + sub.id);
   const r = planFromSubscription(cur, prices);
-  const patch: Record<string, unknown> = { plan: r.plan, subscription_status: r.status, stripe_customer_id: cur.customer };
-  patch.trial_ends_at = r.ended ? new Date().toISOString() : null;
-  await admin.from("profiles").update(patch).eq("id", userId).eq("role", "student");
+  const patch: Record<string, unknown> = { subscription_status: r.status, stripe_customer_id: cur.customer };
+  // Ordered without asking for an immediate start: the plan opens when the 14 days are over.
+  if (!r.waiting) { patch.plan = r.plan; patch.trial_ends_at = r.ended ? new Date().toISOString() : null; }
+  // A late event about an old subscription must not close the one that replaced it.
+  const { data: other } = r.ended ? await admin.from("subscription_orders").select("id").eq("user_id", userId)
+    .neq("stripe_subscription_id", cur.id).in("status", ["active", "trialing", "past_due"]).limit(1) : { data: null };
+  if (!other?.length) {
+    const { error } = await admin.from("profiles").update(patch).eq("id", userId);
+    if (error) throw error;
+  }
+  const order = await syncSubscription(cur, userId);
+  if (order && order.start_now !== null) await sendConfirmation(order);
 }
 
 Deno.serve(async (req) => {
@@ -32,10 +38,16 @@ Deno.serve(async (req) => {
   if (!ok) return new Response("bad signature", { status: 400 });
   const event = JSON.parse(body);
   const obj = event.data?.object ?? {};
-  if (event.type === "checkout.session.completed" && obj.subscription) {
-    await apply({ id: obj.subscription, customer: obj.customer, metadata: { user_id: obj.client_reference_id } });
-  } else if (["customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"].includes(event.type)) {
-    await apply(obj);
+  try {
+    if (event.type === "checkout.session.completed" && obj.subscription) {
+      await apply({ id: obj.subscription, customer: obj.customer, metadata: { user_id: obj.client_reference_id } });
+    } else if (["customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"].includes(event.type)) {
+      await apply(obj);
+    }
+  } catch (e) {
+    // Not a 2xx: Stripe sends the event again later.
+    console.error("webhook", event.type, (e as Error)?.message ?? e);
+    return new Response("retry", { status: 500 });
   }
   return new Response(JSON.stringify({ received: true }), { headers: { "Content-Type": "application/json" } });
 });
