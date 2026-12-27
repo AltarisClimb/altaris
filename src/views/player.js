@@ -16,7 +16,7 @@ import { EDGES, edgeInText, nearestEdge } from "../domain/gear.js";
 import { parseDose } from "../domain/hang.js";
 import { SET_EFFORT, exerciseHistory, fmtLoad, suggestNext } from "../domain/loads.js";
 import { buildWarmup, hasWarmup } from "../domain/warmup.js";
-import { weekProgress, weekStreak } from "../domain/progress.js";
+import { resumeState, weekProgress, weekStreak } from "../domain/progress.js";
 import { sessionLoad } from "../domain/workload.js";
 import { fmtNum, t } from "../i18n/index.js";
 import { ic } from "../ui/icons.js";
@@ -39,6 +39,7 @@ function startPlayer(sessionId){
   keepAwake(true);
 }
 function stopPlayer(){
+  if (View.player) dropSaved(View.player);
   View.player = null;
   if (tick){ clearInterval(tick); tick = null; }
   keepAwake(false);
@@ -48,6 +49,38 @@ async function keepAwake(on){
     if (on && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
     else if (!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
   }catch(e){ /* non disponible : l'écran s'éteindra normalement */ }
+}
+
+/* Copie de la séance en cours sur l'appareil : un téléphone ferme volontiers une
+   appli en arrière-plan, les séries déjà notées ne doivent pas être perdues. */
+const SAVE_EVERY = 15000;
+const saveKey = (userId) => "altaris.player." + userId;
+let savedAt = 0, checkedFor = null;
+function savePlayer(){
+  const p = View.player, s = p && Store.get("sessions", p.id); if (!s) return;
+  savedAt = Date.now();
+  try{
+    if (p.finished) localStorage.removeItem(saveKey(s.userId));
+    else localStorage.setItem(saveKey(s.userId), JSON.stringify({ savedAt, player: p }));
+  }catch(e){ /* stockage plein ou refusé : la séance continue, sans copie */ }
+}
+function dropSaved(p){
+  const s = Store.get("sessions", p.id), me = Session.live(), id = (s && s.userId) || (me && me.id);
+  try{ if (id) localStorage.removeItem(saveKey(id)); }catch(e){}
+}
+/** Au démarrage : rouvre la séance interrompue de ce grimpeur, là où il en était. */
+function resumePlayer(me){
+  if (!me || View.player || checkedFor === me.id) return false;
+  let saved = null;
+  try{ saved = JSON.parse(localStorage.getItem(saveKey(me.id)) || "null"); }catch(e){}
+  const p = resumeState(saved, Date.now()), s = p && Store.get("sessions", p.id);
+  /* En ligne, la séance peut n'arriver qu'avec la synchronisation : on réessaiera au prochain rendu. */
+  if (p && !s && Remote.client && !Store.remoteSynced) return false;
+  checkedFor = me.id;
+  if (!p || !s || s.status === "done"){ try{ localStorage.removeItem(saveKey(me.id)); }catch(e){} return false; }
+  View.player = p;
+  keepAwake(true);
+  return true;
 }
 
 /** Étapes : un exercice chacune (ou une seule étape libre si la séance n'en liste pas). */
@@ -285,9 +318,11 @@ function viewDone(s, p, color){
 function bindPlayer(){
   if (tick) clearInterval(tick);
   bindDemos(document);
+  savePlayer();
   const paint = () => {
     const p = View.player;
     if (!p || p.finished){ clearInterval(tick); tick = null; return; }
+    if (Date.now() - savedAt > SAVE_EVERY) savePlayer();
     const el = $("#pl-elapsed");
     if (el){ const s = Math.floor((Date.now() - p.startedAt) / 1000); el.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
     const tm = p.timer, bt = $("#pl-time");
@@ -298,4 +333,4 @@ function bindPlayer(){
   tick = setInterval(paint, 250);
 }
 
-export { bindPlayer, isHang, playerActions, startPlayer, stopPlayer, viewPlayer };
+export { bindPlayer, isHang, playerActions, resumePlayer, startPlayer, stopPlayer, viewPlayer };

@@ -187,6 +187,7 @@ export default {
   "pl.tellCoach": "Écrire à mon coach",
   "pl.home": "Retour à l'accueil",
   "pl.quitConfirm": "Quitter la séance ? Elle ne sera pas validée.",
+  "pl.resumed": "Séance reprise là où vous l'aviez laissée.",
   "plan.trial": "Essai gratuit",
   "plan.standard": "Standard",
   "plan.premium": "Premium",

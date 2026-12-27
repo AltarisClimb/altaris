@@ -45,6 +45,20 @@ function toValidate(sessions, day){
   return sessions.filter(s => s.status === "planned" && s.type !== "rest" && diffDays(d0, s.date) > 0 && diffDays(d0, s.date) <= 14);
 }
 
+/* Séance guidée interrompue (appli fermée par le téléphone, page rechargée) :
+   au-delà de 12 h on ne la reprend plus ; au-delà de 20 min d'absence, le temps
+   passé hors de l'appli ne compte pas dans la durée de la séance. */
+const RESUME_MAX = 12 * 3600000, AWAY_MIN = 20 * 60000;
+
+/** État à reprendre à partir de la copie { savedAt, player }, ou null si elle ne sert plus. */
+function resumeState(saved, now){
+  const p = saved && saved.player, away = now - (saved && saved.savedAt);
+  if (!p || !p.id || p.finished || !(away >= 0 && away <= RESUME_MAX)) return null;
+  const tm = Object.assign({}, p.timer);
+  if (tm.endAt && tm.endAt <= now){ tm.endAt = null; tm.left = tm.dur; }        // repos terminé entre-temps
+  return Object.assign({}, p, { startedAt: p.startedAt + (away > AWAY_MIN ? away : 0), timer: tm });
+}
+
 /** Plus longue série de semaines d'affilée avec au moins une séance faite. */
 function bestStreak(sessions){
   const weeks = [...new Set(sessions.filter(s => s.status === "done").map(s => weekStart(s.date)))].sort();
@@ -114,4 +128,4 @@ function badges(sessions, assessments){
   return BADGES.map(([id, f]) => { const [value, target] = f(x); return { id, value: Math.min(value, target), target, earned: value >= target }; });
 }
 
-export { badges, bestStreak, focusSession, qualityDeltas, retestStatus, toValidate, weekProgress, weekStreak };
+export { badges, bestStreak, focusSession, qualityDeltas, resumeState, retestStatus, toValidate, weekProgress, weekStreak };

@@ -187,6 +187,7 @@ export default {
   "pl.tellCoach": "Message my coach",
   "pl.home": "Back to home",
   "pl.quitConfirm": "Leave the session? It won't be validated.",
+  "pl.resumed": "Session resumed where you left off.",
   "plan.trial": "Free trial",
   "plan.standard": "Standard",
   "plan.premium": "Premium",

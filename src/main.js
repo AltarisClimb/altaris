@@ -16,7 +16,7 @@ import { bindProDocs } from "./prodocs.js";
 import { TABS, View, legalFooter, tabAllowed, tabsBar, topbar, watermark } from "./views/shell.js";
 import { viewAdmin, viewAthleteFile, viewFleet, viewInbox, viewPlanning } from "./views/staff.js";
 import { bindTimer, updateLiveMetric, viewTests } from "./views/testing.js";
-import { bindPlayer, viewPlayer } from "./views/player.js";
+import { bindPlayer, resumePlayer, viewPlayer } from "./views/player.js";
 import { bindHang, viewHang } from "./views/hang.js";
 import { bindAvailGrids } from "./views/availgrid.js";
 import { bindCallTimer, timerWidget } from "./views/calls.js";
@@ -42,6 +42,8 @@ function body(){
   if (proGateActive(me) && !View.onb) return viewProGate(me);
   if (me.role === "climber" && View.onb) return viewOnboarding();
   if (View.hang) return viewHang();                                  // minuteur de suspension : par-dessus tout
+  /* Séance guidée interrompue par la fermeture de l'appli : on la rouvre. */
+  if (me.role === "climber" && resumePlayer(me)) setTimeout(() => toast(t("pl.resumed"), "good"), 0);
   if (View.player) return viewPlayer();                              // séance guidée : plein écran, sans onglets
   /* En mode Supabase, attendre la synchronisation : le profil peut venir d'un autre appareil. */
   if (me.role === "climber" && !(me.profile||{}).onboarded && !View.onb && (!Remote.client || Store.remoteSynced)){

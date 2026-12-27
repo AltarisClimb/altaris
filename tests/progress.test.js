@@ -2,7 +2,7 @@
    © 2026 ALTARIS™. All rights reserved. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { focusSession, toValidate, weekProgress, weekStreak } from "../src/domain/progress.js";
+import { focusSession, toValidate, weekProgress, weekStreak, resumeState } from "../src/domain/progress.js";
 
 const S = (id, date, status, extra) => Object.assign({ id, date, status, type: "boulder", plannedMin: 60 }, extra);
 
@@ -68,4 +68,18 @@ test("badges : gagnés, ou progression vers l'objectif", () => {
   assert.deepEqual([b.fifty.value, b.fifty.target, b.fifty.earned], [12, 50, false]);
   assert.deepEqual([b.guided5.value, b.guided5.earned], [2, false]);
   assert.equal(b.firstTest.earned, false);
+});
+
+test("séance interrompue : reprise avec ses séries, sans compter une longue absence", () => {
+  const T0 = 1_700_000_000_000, min = 60000;
+  const player = { id: "s1", idx: 1, startedAt: T0 - 30 * min, log: { a: [{ load: 10 }] }, timer: { dur: 180, left: 180, endAt: T0 + 60000 }, finished: null };
+  const soon = resumeState({ savedAt: T0, player }, T0 + 2 * min);
+  assert.deepEqual(soon.log, player.log);
+  assert.equal(soon.startedAt, player.startedAt);
+  assert.equal(soon.timer.endAt, null);                                   // repos fini pendant l'absence
+  assert.equal(resumeState({ savedAt: T0, player }, T0 + 1000).timer.endAt, T0 + 60000);
+  assert.equal(resumeState({ savedAt: T0, player }, T0 + 60 * min).startedAt, player.startedAt + 60 * min);
+  assert.equal(resumeState({ savedAt: T0, player }, T0 + 13 * 60 * min), null);
+  assert.equal(resumeState({ savedAt: T0, player: { ...player, finished: {} } }, T0 + 1), null);
+  assert.equal(resumeState(null, T0), null);
 });
