@@ -43,7 +43,6 @@ export default {
   "lgl.f.dbRegion": "région d'hébergement de la base de données",
   "lgl.f.smtp": "prestataire des e-mails de compte",
   "lgl.f.transferCalls": "garantie encadrant le transfert hors Union européenne",
-  "lgl.f.transferFonts": "garantie encadrant le transfert hors Union européenne",
   "lgl.f.keepInactive": "durée",
   "lgl.f.keepMessages": "durée",
   "lgl.f.keepProDocs": "durée",
@@ -245,7 +244,6 @@ Il s'agit des **douleurs** que vous signalez (zone, intensité, contexte) et des
 -- **Brevo** (France) : envoi de l'e-mail du lundi ; reçoit votre nom, votre e-mail et le résumé de vos séances.
 -- **E-mails de compte** (confirmation, mot de passe) : {smtp}.
 -- **Jitsi Meet** (8x8, Inc., États-Unis) : visios. L'appel s'ouvre sur meet.jit.si, qui reçoit votre adresse IP, l'image et le son, et le nom que vous y tapez. Nous ne transmettons que le nom aléatoire de la salle.
--- **Google Fonts** (Google) : polices d'écriture ; Google reçoit votre adresse IP et des informations sur votre navigateur au chargement de la page.
 -- **Services de notification** de votre appareil (Apple, Google, Mozilla…), si vous activez les notifications. Leur contenu est chiffré.
 - **Les autorités,** quand la loi l'impose.
 
@@ -255,7 +253,6 @@ Certains prestataires sont établis hors de l'Union européenne ou peuvent y tra
 - **Supabase :** clauses contractuelles types. Les données restent dans la région choisie ; des données techniques et d'assistance peuvent être traitées ailleurs.
 - **Stripe :** cadre de protection des données UE–États-Unis et clauses contractuelles types.
 - **Jitsi Meet (8x8) :** {transferCalls}.
-- **Google Fonts :** {transferFonts}.
 
 Vous pouvez demander une copie de ces garanties à {privacyContact}.
 

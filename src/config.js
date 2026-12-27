@@ -28,7 +28,7 @@ const PLAN_PRICES = {
    compte (table terms_acceptances) : à changer à chaque modification des conditions.
    LEGAL_DRAFT affiche le bandeau « projet » ; un test refuse de le retirer tant qu'il
    reste une information vide ci-dessous. */
-const TERMS_VERSION = "2026-12-27-projet";
+const TERMS_VERSION = "2026-12-27-projet-2";
 const LEGAL_DRAFT = true;
 /* Âge minimum déclaré à l'inscription : 18 ans, décidé le 27/12/2026. Le baisser demande
    d'abord un parcours d'accord des parents (voir README §7). */
@@ -57,7 +57,6 @@ const LEGAL_INFO = {
   dbRegion: "",         // région du projet Supabase (Paris, Francfort…)
   smtp: "",             // prestataire des e-mails de compte (confirmation, mot de passe)
   transferCalls: "",    // garantie de transfert hors UE pour les visios (8x8, Jitsi)
-  transferFonts: "",    // garantie de transfert hors UE pour les polices (Google)
   keepInactive: "",     // durée avant suppression d'un compte inactif
   keepMessages: "",     // durée de conservation des messages et fichiers
   keepProDocs: "",      // durée de conservation des pièces des coachs

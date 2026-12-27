@@ -18,10 +18,11 @@ src/
   data.js               persistance locale, session, RBAC côté client
   i18n/                 fr-FR.js · en-US.js · index.js
   domain/               grades.js · scoring.js · workload.js · exercises.js
-  ui/                   tokens.css · components.css · icons · charts · brand · feedback · poses
+  ui/                   fonts.css · tokens.css · components.css · icons · charts · brand · feedback · poses
   vendor/               supabase.js (client officiel, MIT, copié tel quel)
   views/                shell · auth · onboarding · climber · testing · library · staff
   modals.js  seed.js  export.js  actions.js
+fonts/                  polices servies par le site (woff2) et leurs licences
 tests/                  suite exécutable avec node --test
 supabase/               migrations SQL, seed généré, tests RLS
 scripts/                serve, test-db, build-seed, build-bank-v2
@@ -34,8 +35,10 @@ vercel.json             en-têtes de sécurité et politique de cache
 navigateur charge `src/main.js` et résout les imports lui-même. `package.json`
 ne sert qu'à lancer les tests.
 
-Une seule ressource externe : les polices Google (Cormorant Garamond, Barlow,
-IBM Plex Mono).
+Aucune ressource externe au chargement : les polices (Cormorant Garamond, Barlow,
+IBM Plex Mono) sont dans `fonts/` avec leurs licences (SIL OFL 1.1), déclarées
+dans `src/ui/fonts.css`. Les fichiers sont mis en cache pour un an : une nouvelle
+version doit porter un nouveau nom.
 
 ### Lancer les tests
 
@@ -365,7 +368,7 @@ Rappel des points signalés lors de la livraison :
 - [ ] Rétractation en ligne (« Renoncer au contrat ici »), résiliation en ligne et demande de démarrage immédiat avant paiement : annoncées dans les conditions, pas encore dans l'application
 - [ ] Rappel par e-mail avant le renouvellement d'un abonnement annuel
 - [ ] Faire accepter les conditions aux comptes déjà créés ou invités
-- [ ] Remplacer meet.jit.si et héberger les polices Google sur le site (transferts hors UE)
+- [ ] Remplacer meet.jit.si (transfert hors UE)
 - [ ] Vérifier si l'hébergement de données de santé pour le compte de tiers déclenche la certification **HDS** en France
 - [ ] Unités impériales (livres, pouces) si le marché en-US est visé
 - [ ] Ne réintroduire aucune revendication chiffrée de réduction du risque de blessure
