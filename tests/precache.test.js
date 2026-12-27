@@ -14,20 +14,20 @@ function walk(dir){
   return readdirSync(join(ROOT, dir)).flatMap(name => {
     const rel = `${dir}/${name}`;
     return statSync(join(ROOT, rel)).isDirectory() ? walk(rel)
-         : (/\.(js|css)$/.test(name) ? [`./${rel}`] : []);
+         : (/\.(js|css|woff2)$/.test(name) ? [`./${rel}`] : []);
   });
 }
 
-test("le service worker pré-cache tous les fichiers de src/", () => {
+test("le service worker pré-cache tous les fichiers de src/ et les polices", () => {
   const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
   const listed = new Set([...sw.matchAll(/"(\.\/[^"]+)"/g)].map(m => m[1]));
-  const missing = walk("src").filter(f => !listed.has(f));
+  const missing = [...walk("src"), ...walk("fonts")].filter(f => !listed.has(f));
   assert.deepEqual(missing, [], "à ajouter dans PRECACHE de sw.js");
 });
 
 test("le service worker ne référence pas de fichier disparu", () => {
   const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
-  const cached = [...sw.matchAll(/"(\.\/src\/[^"]+)"/g)].map(m => m[1]);
-  const onDisk = new Set(walk("src"));
+  const cached = [...sw.matchAll(/"(\.\/(?:src|fonts)\/[^"]+)"/g)].map(m => m[1]);
+  const onDisk = new Set([...walk("src"), ...walk("fonts")]);
   assert.deepEqual(cached.filter(f => !onDisk.has(f)), []);
 });

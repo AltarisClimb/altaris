@@ -18,10 +18,11 @@ src/
   data.js               persistance locale, session, RBAC côté client
   i18n/                 fr-FR.js · en-US.js · index.js
   domain/               grades.js · scoring.js · workload.js · exercises.js
-  ui/                   tokens.css · components.css · icons · charts · brand · feedback · poses
+  ui/                   fonts.css · tokens.css · components.css · icons · charts · brand · feedback · poses
   vendor/               supabase.js (client officiel, MIT, copié tel quel)
   views/                shell · auth · onboarding · climber · testing · library · staff
   modals.js  seed.js  export.js  actions.js
+fonts/                  polices servies par le site (woff2) et leurs licences
 tests/                  suite exécutable avec node --test
 supabase/               migrations SQL, seed généré, tests RLS
 scripts/                serve, test-db, build-seed, build-bank-v2
@@ -34,8 +35,10 @@ vercel.json             en-têtes de sécurité et politique de cache
 navigateur charge `src/main.js` et résout les imports lui-même. `package.json`
 ne sert qu'à lancer les tests.
 
-Une seule ressource externe : les polices Google (Cormorant Garamond, Barlow,
-IBM Plex Mono).
+Aucune ressource externe au chargement : les polices (Cormorant Garamond, Barlow,
+IBM Plex Mono) sont dans `fonts/` avec leurs licences (SIL OFL 1.1), déclarées
+dans `src/ui/fonts.css`. Les fichiers sont mis en cache pour un an : une nouvelle
+version doit porter un nouveau nom.
 
 ### Lancer les tests
 
@@ -176,6 +179,25 @@ ou `npx supabase db push` après `npx supabase link`.
 modèles dont les liens pointent vers le site :
 `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=email` (inscription),
 `type=recovery` (mot de passe), `type=invite` (invitation).
+
+### Pages légales et acceptation
+
+Mentions légales, conditions d'utilisation et de vente, politique de
+confidentialité : `/#legal/notice`, `/#legal/terms`, `/#legal/privacy`, lisibles
+sans compte. **Ce sont des projets à faire relire par un professionnel du droit.**
+
+- **Compléter :** `LEGAL_INFO` dans `src/config.js`. Une information vide
+  s'affiche en surligné « À compléter ». Une fois tout rempli et relu, passer
+  `LEGAL_DRAFT` à `false` (un test le refuse s'il manque quelque chose).
+- **Modifier un texte :** `src/i18n/legal-fr.js` et `legal-en.js`, puis changer
+  `TERMS_VERSION`.
+- **Preuve d'acceptation :** la migration `20261012000000_terms_acceptance.sql`
+  enregistre la version, l'âge minimum déclaré (`MIN_AGE`) et la date du serveur
+  dans `terms_acceptances`, à la création du compte. L'appliquer **avant** de
+  mettre en ligne cette version, sinon les inscriptions ne laissent pas de trace.
+- **Pas couvert :** les comptes déjà créés ou invités n'ont rien accepté, et
+  une nouvelle version n'est pas redemandée. Un compte créé sans passer par
+  l'application n'est pas refusé : il n'a simplement pas de ligne.
 
 ### Devenir coach (vérification des pièces)
 
@@ -340,7 +362,13 @@ Rappel des points signalés lors de la livraison :
 - [x] Consentement explicite RGPD article 9 pour les données de santé (écran de consentement, retrait avec effacement)
 - [ ] AIPD (analyse d'impact) et registre des traitements
 - [ ] Les messages d'alerte douleur envoyés au coach restent dans la messagerie après un retrait de consentement
-- [ ] Politique de conservation et de suppression des données
+- [ ] Politique de conservation et de suppression des données (durées à fixer dans `LEGAL_INFO`, puis purges automatiques à écrire)
+- [ ] Compléter `LEGAL_INFO` et faire relire les pages légales par un professionnel du droit
+- [x] Âge minimum : 18 ans (`MIN_AGE`), décidé le 27/12/2026. Le baisser demanderait un parcours à part : en dessous de 18 ans il faut l'accord des parents pour l'abonnement et, avant 15 ans, pour les données
+- [ ] Rétractation en ligne (« Renoncer au contrat ici »), résiliation en ligne et demande de démarrage immédiat avant paiement : annoncées dans les conditions, pas encore dans l'application
+- [ ] Rappel par e-mail avant le renouvellement d'un abonnement annuel
+- [ ] Faire accepter les conditions aux comptes déjà créés ou invités
+- [ ] Remplacer meet.jit.si (transfert hors UE)
 - [ ] Vérifier si l'hébergement de données de santé pour le compte de tiers déclenche la certification **HDS** en France
 - [ ] Unités impériales (livres, pouces) si le marché en-US est visé
 - [ ] Ne réintroduire aucune revendication chiffrée de réduction du risque de blessure

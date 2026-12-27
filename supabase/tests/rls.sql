@@ -470,6 +470,40 @@ select t.ok('only an admin deletes the documents', t.rows('delete from storage.o
 reset role;
 select t.as(null);
 
+-- ================= terms accepted at sign-up
+\set L1 '''00000000-0000-0000-0000-000000000711'''
+\set L2 '''00000000-0000-0000-0000-000000000712'''
+\set L3 '''00000000-0000-0000-0000-000000000713'''
+insert into auth.users (id, email, raw_user_meta_data) values
+ (:L1, 'l1@x', '{"first_name":"Lou","last_name":"Martin","terms_version":"2026-12-27-projet","min_age":"18","accepted_at":"2001-01-01"}'),
+ (:L2, 'l2@x', '{}'),
+ (:L3, 'l3@x', '{"terms_version":"<b>x</b> not a version","min_age":"abc"}');
+select t.ok('sign-up records the version, the declared age and the server date',
+  (select version = '2026-12-27-projet' and min_age = 18 and accepted_at > now() - interval '1 minute' from terms_acceptances where user_id = :L1));
+select t.ok('sign-up still formats the name', (select full_name from profiles where id = :L1) = 'Lou MARTIN');
+select t.ok('without a (valid) version: account created, nothing recorded',
+  (select count(*) from profiles where id in (:L2, :L3)) = 2 and not exists (select 1 from terms_acceptances where user_id in (:L2, :L3)));
+update profiles set teacher_id = :T1 where id = :L1;
+select t.as(:L1); set role authenticated;
+select t.ok('a user reads their own acceptance', (select count(*) from terms_acceptances) = 1);
+select t.err('a user cannot backdate their acceptance', 'update terms_acceptances set accepted_at = now() - interval ''1 year''');
+select t.err('a user cannot erase their acceptance', 'delete from terms_acceptances');
+select t.err('a user cannot add an acceptance', 'insert into terms_acceptances (user_id, version) values (' || quote_literal(:L1) || ', ''v2'')');
+reset role;
+select t.as(:L2); set role authenticated;
+select t.ok('another user sees no acceptance', (select count(*) from terms_acceptances) = 0);
+reset role;
+select t.as(:T1); set role authenticated;
+select t.ok('their coach sees no acceptance', (select count(*) from terms_acceptances) = 0);
+reset role;
+select t.as(:A); set role authenticated;
+select t.ok('an admin sees the acceptance', (select count(*) from terms_acceptances where user_id = :L1) = 1);
+select t.err('an admin cannot change an acceptance', 'update terms_acceptances set version = ''v2''');
+reset role;
+select t.as(null);
+delete from auth.users where id in (:L1, :L2, :L3);
+select t.ok('the acceptance goes away with the account', (select count(*) from terms_acceptances) = 0);
+
 -- ================= anon
 select t.as(null); set role anon;
 select t.err('anon cannot use the directory', 'select count(*) from directory()');
@@ -480,4 +514,5 @@ select t.err('anon cannot read sessions', 'select count(*) from athlete_docs');
 select t.err('anon cannot read messages', 'select count(*) from messages');
 select t.err('anon cannot read calendar tokens', 'select count(*) from calendar_tokens');
 select t.err('anon cannot read coach applications', 'select count(*) from coach_applications');
+select t.err('anon cannot read terms acceptances', 'select count(*) from terms_acceptances');
 reset role;
