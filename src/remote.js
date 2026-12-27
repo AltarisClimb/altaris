@@ -369,11 +369,53 @@ const Remote = {
   },
 
   /* ---------- abonnement (Stripe, Edge Functions checkout / billing-portal) ---------- */
-  /** Page de paiement Stripe pour cette formule ; lève une erreur si le paiement en ligne n'est pas en place. */
-  async checkout(plan, period){
-    const { data, error } = await this.client.functions.invoke("checkout", { body: { plan, period: period === "year" ? "year" : "month" } });
-    if (error || !data || !data.url) throw error || new Error("checkout unavailable");
+  /** Prix réel (Stripe) et date de début sans démarrage immédiat, pour le récapitulatif.
+   *  Lève une erreur si le paiement en ligne n'est pas en place. */
+  async quote(plan, period){
+    const { data, error } = await this.client.functions.invoke("checkout", { body: { plan, period, preview: true } });
+    if (error || !data || !Number.isInteger(data.amount)) throw error || new Error("checkout unavailable");
+    return data;
+  },
+  /** Enregistre la commande (et la demande expresse de démarrage immédiat), puis donne la page de paiement Stripe. */
+  async checkout(order){
+    const { data, error } = await this.client.functions.invoke("checkout", { body: order });
+    if (error || !data || !data.url){
+      /* Refus du serveur : { error: "already" | "price_changed" | … } dans le corps de la réponse. */
+      let code = null;
+      try{ code = (await error.context.json()).error; }catch(e){}
+      throw new Error(code || "checkout unavailable");
+    }
     return data.url;
+  },
+  /* ---------- contrats (tables subscription_orders et subscription_notices, lecture seule) ---------- */
+  orders: [],
+  notices: [],
+  async loadOrders(){
+    const o = await this.client.from("subscription_orders")
+      .select("id, user_id, plan, period, amount, currency, start_now, requested_at, concluded_at, withdraw_until, status, period_end, ends_at")
+      .order("requested_at", { ascending: false }).limit(200);
+    if (o.error) throw o.error;
+    const n = await this.client.from("subscription_notices")
+      .select("id, order_id, user_id, kind, name, email, given_at, effective_at, refund_amount, refund_status, settled_at, last_error, ack_sent_at")
+      .order("given_at", { ascending: false }).limit(200);
+    if (n.error) throw n.error;
+    this.orders = o.data; this.notices = n.data;
+  },
+  /** Retrouve chez Stripe le contrat d'un abonnement plus ancien que ces tables. */
+  async syncContract(){
+    const { error } = await this.client.functions.invoke("contract", { body: {} });
+    if (error) throw error;
+  },
+  /** Rétractation ou résiliation. La base l'enregistre et la date d'abord : elle compte même si
+   *  Stripe ou l'e-mail sont en panne (contract-jobs reprend toutes les heures). */
+  async giveNotice(orderId, kind, name, email){
+    const { data, error } = await this.client.rpc("give_notice", { p_order: orderId, p_kind: kind, p_name: name, p_email: email });
+    if (error) throw error;
+    try{
+      const r = await this.client.functions.invoke("contract", { body: { notice: data.id } });
+      if (r.data && r.data.notice) return r.data.notice;
+    }catch(e){}
+    return data;
   },
   /** Portail Stripe : carte enregistrée, factures, formule. Le compte client Stripe est créé au besoin. */
   async billingPortal(){

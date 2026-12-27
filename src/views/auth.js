@@ -1,3 +1,4 @@
+import { resumeContract } from "./contract.js";
 import { $, esc, personName, uid } from "../core.js";
 import { Session, Store, audit } from "../data.js";
 import { MIN_AGE, TERMS_VERSION } from "../config.js";
@@ -92,6 +93,7 @@ function enter(u){
   Store.startRemote();
   View.tab = TABS[u.role][0][0];
   render();
+  resumeContract();
 }
 
 /* ---------------- e-mail de confirmation : renvoi ----------------

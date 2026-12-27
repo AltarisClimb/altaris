@@ -12,6 +12,7 @@ import { downloadFile, exportPayload, saveFile } from "./export.js";
 import { Remote } from "./remote.js";
 import { fmtDate, fmtNum, t } from "./i18n/index.js";
 import { render, renderDebounced } from "./main.js";
+import { openContract, stuckModal } from "./views/contract.js";
 import { accountEditModal, availModal, blockEditor, calendarSubscribeModal, copyWeekModal, deleteAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent } from "./modals.js";
 import { purgeDemo, seedDemo } from "./seed.js";
 import { needField, toast } from "./ui/feedback.js";
@@ -239,6 +240,9 @@ const ACTIONS = {
   },
   term: (v) => openTerm(v),
   "network-edit": () => networkModal(),
+  /* Rétractation ("withdraw") ou résiliation ("cancel") de l'abonnement. */
+  contract: (v) => openContract(v),
+  "contract-stuck": (v) => stuckModal(v),
   "billing-portal": async () => {
     try{ location.href = await Remote.billingPortal(); }catch(e){ toast(t("pl.portalFailed"), "crit"); }
   },

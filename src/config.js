@@ -28,7 +28,7 @@ const PLAN_PRICES = {
    compte (table terms_acceptances) : à changer à chaque modification des conditions.
    LEGAL_DRAFT affiche le bandeau « projet » ; un test refuse de le retirer tant qu'il
    reste une information vide ci-dessous. */
-const TERMS_VERSION = "2026-12-27-projet";
+const TERMS_VERSION = "2026-12-27-projet-2";
 const LEGAL_DRAFT = true;
 /* Âge minimum déclaré à l'inscription. Proposition à confirmer (voir README §7). */
 const MIN_AGE = 18;
@@ -49,8 +49,11 @@ const LEGAL_INFO = {
   privacyContact: "",   // DPO, ou contact pour les données personnelles
   mediator: "",         // médiateur de la consommation : nom, adresse, site
   priceTax: "",         // « toutes taxes comprises », ou mention de TVA non applicable
-  withdrawWhere: "",    // où se trouve la fonction « Renoncer au contrat ici »
-  cancelWhere: "",      // où se trouve la fonction « Résilier votre contrat »
+  /* Où se trouvent « Renoncer au contrat ici » et « Résilier votre contrat » (src/views/contract.js). */
+  withdrawWhere: { fr: "en bas de chaque écran et dans votre profil, « Mon contrat », pendant tout le délai ; le lien figure aussi dans l'e-mail de confirmation",
+                   en: "at the bottom of every screen and in your profile, under “My contract”, for the whole period; the link is also in the confirmation email" },
+  cancelWhere:   { fr: "« Résilier votre contrat », en bas de chaque écran et dans votre profil, « Mon contrat »",
+                   en: "“Cancel your contract”, at the bottom of every screen and in your profile, under “My contract”" },
   conformityBox: "",    // encadré légal de garantie de conformité (code de la consommation)
   coachStatus: "",      // statut des coachs : salariés, indépendants… et leur rôle RGPD
   dbRegion: "",         // région du projet Supabase (Paris, Francfort…)

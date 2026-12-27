@@ -232,6 +232,8 @@ const Store = {
     if (Session.user.role === "admin") try{ Remote.requests = await Remote.planRequests(); }catch(e){}
     /* Demandes pour devenir coach : toutes pour l'admin, la sienne pour un grimpeur. */
     if (Session.user.role !== "coach") try{ await Remote.loadCoachApps(); }catch(e){ /* migration absente ou hors ligne */ }
+    /* Contrats d'abonnement : les siens (un coach peut en avoir gardé un), tous pour l'admin. */
+    try{ await Remote.loadOrders(); }catch(e){ /* migration absente ou hors ligne */ }
     /* Visios : créneaux du coach (encadrant) ou de son coach (grimpeur Premium). */
     if (can(Session.user, "calls")) try{ await Remote.loadCalls(); }catch(e){}
     for (const col of REMOTE_COLS){

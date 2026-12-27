@@ -19,6 +19,7 @@ import { View, isStaff, presenceDot, presenceText } from "./shell.js";
 import { gearSection, goalCard } from "./training.js";
 import { networkSection, whereLine } from "./network.js";
 import { proProfileSection } from "./pro.js";
+import { contractSection } from "./contract.js";
 /* ================================================================
    15. EXERCISE BANK
    ================================================================ */
@@ -329,6 +330,8 @@ function viewProfile(me){
         '<div class="row tight noprint"><button class="btn sm' + (plan === "premium" ? ' ghost' : ' pri') + '" data-act="plans">' + esc(t("pl.see")) + '</button></div>' +
       '</div>';
     })() : '') +
+
+    contractSection() +
 
     /* Carte bancaire : enregistrée chez Stripe (portail sécurisé), jamais dans l'application. */
     (me.role === "climber" && Remote.client ? '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("pay.title")) + '</span>' +
