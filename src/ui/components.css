@@ -498,6 +498,9 @@ button.excard:hover{border-color:var(--accent-line); transform:translateY(-1px)}
 .td-cta{grid-column:1 / -1; display:flex; gap:10px; flex-wrap:wrap}
 .td-go{flex:1 1 200px; min-height:54px; font-size:17px; font-weight:700; border-radius:999px}
 .td-hero.none .td-title{font-size:24px}
+/* Jour de repos : rappel de la prochaine séance. */
+.td-next{display:flex; flex-direction:column; gap:3px; margin-top:6px; padding:2px 0 2px 12px; border-left:3px solid var(--type, var(--accent))}
+.td-next b{font-size:16px; font-weight:600}
 .td-stats{display:grid; grid-template-columns:1fr 1fr; gap:12px}
 .td-stat{display:flex; align-items:center; gap:14px; padding:14px 16px}
 .td-big{font:700 24px/1.1 var(--sans); letter-spacing:-.01em; margin:2px 0}

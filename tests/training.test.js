@@ -182,3 +182,13 @@ test("repos entre les séries : lu dans le dosage", () => {
   assert.equal(parseRest("3 x 12–15 reps"), null);
   assert.equal(parseRest(""), null);
 });
+
+test("mobilité du jour de repos : trois exercices faciles, qui tournent", async () => {
+  const { pickMobility } = await import("../src/domain/warmup.js");
+  const M = (id, lv, equipment) => ({ id, cat: "mobilite", lv, meta: { equipment } });
+  const bank = [M("a", "all"), M("b", "all"), M("c", "all"), M("d", "all"), M("dur", "adv"), { id: "x", cat: "tirage", lv: "all" }];
+  assert.deepEqual(pickMobility(bank, null, 0), ["a", "b", "c"]);
+  assert.deepEqual(pickMobility(bank, null, 3), ["d", "a", "b"]);
+  assert.deepEqual(pickMobility([M("a", "all", ["élastique"]), M("b", "all")], { items: [] }, 0), ["b"]);
+  assert.deepEqual(pickMobility([], null, 0), []);
+});

@@ -38,4 +38,14 @@ function buildWarmup(session, exercises, gear, seed){
   return out;
 }
 
-export { buildWarmup, hasWarmup };
+/**
+ * Mobilité douce pour un jour de repos : trois exercices de mobilité tous niveaux,
+ * faisables avec le matériel déclaré. `seed` (le jour) fait tourner la sélection.
+ */
+function pickMobility(exercises, gear, seed){
+  const list = (exercises || []).filter(e => e.cat === "mobilite" && usable(e, gear));
+  const easy = list.filter(e => e.lv === "all"), pool = easy.length >= 3 ? easy : list;
+  return pool.length <= 3 ? pool.map(e => e.id) : [0, 1, 2].map(i => pool[(Math.abs(seed || 0) + i) % pool.length].id);
+}
+
+export { buildWarmup, hasWarmup, pickMobility };

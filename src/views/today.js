@@ -10,12 +10,13 @@ import { Access, can, planOf } from "../data.js";
 import { Remote } from "../remote.js";
 import { trialDaysLeft } from "../domain/plans.js";
 import { sessionStart } from "../domain/calendar.js";
-import { exById } from "../domain/exercises.js";
+import { EXERCISES, exById } from "../domain/exercises.js";
+import { pickMobility } from "../domain/warmup.js";
 import { focusSession, toValidate, weekProgress, weekStreak } from "../domain/progress.js";
 import { fmtDate, t } from "../i18n/index.js";
 import { ic } from "../ui/icons.js";
 import { exercisePose } from "../ui/poses.js";
-import { sessionsOf } from "./climber.js";
+import { activePain, sessionsOf } from "./climber.js";
 import { callCard } from "./calls.js";
 import { getThread } from "./library.js";
 import { canTrainFree, goalCard, retestCard } from "./training.js";
@@ -71,12 +72,27 @@ function viewToday(me){
   }
 
   const isToday = focus && focus.date === today();
+  /* Jour de repos : pas de mobilité proposée si une douleur est en cours. */
+  const mobility = can(me, "train") && !activePain(me.id).length
+    && pickMobility(EXERCISES, p.gear, Math.floor(Date.parse(today()) / 86400000)).length > 0;
+  const mobBtn = (cls) => mobility ? '<button class="btn' + cls + '" data-act="mobility-start">' + ic("play") + esc(t("td.mobility")) + '</button>' : '';
   const plan = planOf(me), daysLeft = trialDaysLeft(me);
   const doneToday = all.some(s => s.date === today() && s.status === "done");
-  const hero = focus
+  const hero = focus && !isToday
+    ? '<div class="td-hero none" style="--type:' + (TYPE_COLOR[focus.type] || "var(--accent)") + '">' +
+        '<div class="td-hero-main"><span class="eyebrow">' + esc(t("g.today")) + '</span>' +
+          '<div class="td-title">' + esc(doneToday ? t("td.doneTitle") : t("td.restDay")) + '</div>' +
+          '<p class="muted small">' + esc(doneToday ? t("td.wellDone") : t("td.restDayD")) + '</p>' +
+          '<div class="td-next"><span class="eyebrow">' + esc(t("ov.nextSession")) + '</span>' +
+            '<b>' + esc(focus.title) + '</b><span class="small muted">' + esc(when(focus, p)) + ' · ' + esc(duration(focus.plannedMin)) + '</span></div></div>' +
+        '<div class="td-cta"><button class="btn pri" data-act="session-open" data-v="' + esc(focus.id) + '">' + ic("list") + esc(t("td.seeNext")) + '</button>' +
+          (doneToday ? '' : mobBtn('')) +
+          (focus.retest ? '' : '<button class="link small" data-act="play-start" data-v="' + esc(focus.id) + '">' + esc(t("td.doNow")) + '</button>') +
+        '</div></div>'
+    : focus
     ? '<div class="td-hero" style="--type:' + (TYPE_COLOR[focus.type] || "var(--accent)") + '">' +
         '<div class="td-hero-main">' +
-          '<span class="eyebrow">' + esc(isToday ? t("td.today") : t("ov.nextSession")) + '</span>' +
+          '<span class="eyebrow">' + esc(t("td.today")) + '</span>' +
           '<div class="td-when">' + esc(when(focus, p)) + '</div>' +
           '<div class="td-title">' + esc(focus.title) + '</div>' +
           '<div class="row tight"><span class="chip">' + esc(t("st." + focus.type)) + '</span>' +
@@ -98,7 +114,8 @@ function viewToday(me){
         '<div class="td-hero-main"><span class="eyebrow">' + esc(t("td.today")) + '</span>' +
           '<div class="td-title">' + esc(doneToday ? t("td.doneTitle") : t("td.restTitle")) + '</div>' +
           '<p class="muted small">' + esc(doneToday ? t("td.doneD") : coach ? t("td.restD") : t("td.noCoachD")) + '</p></div>' +
-        '<div class="td-cta">' + (can(me, "train") && !doneToday ? '<button class="btn pri" data-act="program">' + ic("list") + esc(t("prg.create")) + '</button>' : '') +
+        '<div class="td-cta">' + (can(me, "train") && !doneToday && !coach ? '<button class="btn pri" data-act="program">' + ic("list") + esc(t("prg.create")) + '</button>' : '') +
+          (doneToday ? '' : mobBtn(coach ? ' pri' : '')) +
           (coach && can(me, "messaging") ? '<button class="btn" data-act="tab" data-v="messages">' + ic("chat") + esc(t("td.askCoach")) + '</button>' : '') + '</div>' +
       '</div>';
 

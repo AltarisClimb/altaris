@@ -6,7 +6,8 @@ import { Access, Session, Store, audit, can, config } from "./data.js";
 import { buildICS, upcomingForAgenda } from "./domain/calendar.js";
 import { trackFor } from "./domain/grades.js";
 import { batteryFor, scoreAssessment } from "./domain/scoring.js";
-import { setExercises } from "./domain/exercises.js";
+import { EXERCISES, setExercises } from "./domain/exercises.js";
+import { pickMobility } from "./domain/warmup.js";
 import { downloadFile, exportPayload, saveFile } from "./export.js";
 import { Remote } from "./remote.js";
 import { fmtDate, fmtNum, t } from "./i18n/index.js";
@@ -21,7 +22,7 @@ import { exerciseModal, sendMessage } from "./views/library.js";
 import { rangeText } from "./views/onboarding.js";
 import { playerActions, startPlayer, stopPlayer } from "./views/player.js";
 import { closeHang, hangActions, hangSets, openHang } from "./views/hang.js";
-import { freeSessionModal, gearModal, goalModal } from "./views/training.js";
+import { freeSessionModal, gearModal, goalModal, startAdhoc } from "./views/training.js";
 import { videoModal, videoNewModal } from "./views/videos.js";
 import { ascentModal } from "./views/logbook.js";
 import { recapModal } from "./views/recap.js";
@@ -149,6 +150,13 @@ const ACTIONS = {
     if (o.hang) openHang({}); else startPlayer(o.sessionId);
     window.scrollTo(0,0); render();
   })),
+  /* Jour de repos : dix minutes de mobilité, lancées tout de suite (séance libre). */
+  "mobility-start": () => withPlan("train", "pl.whyTrain", async () => {
+    const me = Session.live(), exercises = pickMobility(EXERCISES, (me.profile || {}).gear, Math.floor(Date.parse(today()) / 86400000));
+    if (!exercises.length) return;
+    const id = await startAdhoc({ title: t("td.mobilityT"), type: "mobility", plannedMin: 10, targetIntensity: 2, exercises });
+    if (id){ startPlayer(id); window.scrollTo(0,0); render(); }
+  }),
   "play-message": () => { stopPlayer(); View.tab = "messages"; render(); },
   "cal-subscribe": () => calendarSubscribeModal(),
   kudos: (v) => kudosModal(v),
