@@ -241,7 +241,7 @@ function acwrGauge(ratio){
   g += '<text x="' + cx + '" y="' + (cy - 26) + '" text-anchor="middle" fill="' + col +
        '" style="font-family:var(--mono);font-size:34px;font-weight:600;letter-spacing:-.02em">' + (ratio == null ? "—" : ratio.toFixed(2)) + '</text>';
   g += '<text x="' + cx + '" y="' + (cy - 8) + '" text-anchor="middle" fill="' + col +
-       '" style="font-family:var(--sans);font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase">' + esc(t(z.key)) + '</text>';
+       '" style="font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:.11em;text-transform:uppercase">' + esc(t(z.key)) + '</text>';
   return '<div class="gauge"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="ACWR ' + (ratio == null ? "—" : ratio.toFixed(2)) + '">' + g + '</svg></div>';
 }
 
@@ -294,7 +294,7 @@ function progressLines(assessments, domains){
   ends.forEach(e => {
     lines += '<line x1="' + round(e.x + 4,1) + '" y1="' + round(e.y0 != null ? e.y0 : e.y,1) + '" x2="' + round(e.x + 8,1) + '" y2="' + round(e.y,1) +
              '" stroke="' + e.c + '" stroke-width="1" opacity=".55"/>';
-    lines += '<text x="' + round(e.x + 11,1) + '" y="' + round(e.y + 3.5,1) + '" class="ax" style="font-size:10.5px;fill:' + e.c +
+    lines += '<text x="' + round(e.x + 11,1) + '" y="' + round(e.y + 3.5,1) + '" class="ax" style="font-size:11px;fill:' + e.c +
              '">' + esc(e.lb) + '</text>';
   });
   let xl = "";
