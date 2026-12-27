@@ -1,5 +1,7 @@
 import { $, esc, personName, uid } from "../core.js";
 import { Session, Store, audit } from "../data.js";
+import { MIN_AGE, TERMS_VERSION } from "../config.js";
+import { legalInline } from "../domain/legal.js";
 import { t } from "../i18n/index.js";
 import { body, loadExercises, render } from "../main.js";
 import { topo } from "../ui/brand.js";
@@ -158,7 +160,14 @@ function remoteSignUpModal(){
             '<span><b>' + esc(t("auth.kind." + k)) + '</b><span class="hint">' + esc(t("auth.kind." + k + "D")) + '</span></span></label>').join("") +
       '</fieldset>' +
       '<div class="notice acc" id="na-kind-d">' + ic("shield") + '<span>' + esc(t("auth.remoteRoleD")) + '</span></div>' +
+      /* Jamais cochées d'avance. La confidentialité est une information, pas un accord :
+         l'accord sur les données de santé est demandé à part (withHealthConsent). */
+      '<div class="stack sm">' +
+        '<label class="check"><input type="checkbox" id="na-age"><span class="t">' + esc(t("lgl.age", { age: MIN_AGE })) + '</span></label>' +
+        '<label class="check"><input type="checkbox" id="na-terms"><span class="t">' + legalInline(t("lgl.accept")) + '</span></label>' +
+      '</div>' +
       '<div id="na-err" class="notice crit" style="display:none">' + ic("alert") + '<span></span></div>' +
+      '<p class="small muted">' + legalInline(t("lgl.privacyNote")) + '</p>' +
     '</div>',
     footer: '<button class="btn ghost" data-c>' + esc(t("g.cancel")) + '</button><button class="btn pri" id="na-ok">' + esc(t("g.confirm")) + '</button>',
     onMount(root){
@@ -174,9 +183,15 @@ function remoteSignUpModal(){
         const pass = $("#na-pass", root).value;
         if (!name || !mail || !pass) return authMissing(root, [["#na-first", "auth.firstName"], ["#na-last", "auth.lastName"], ["#na-mail", "auth.email"], ["#na-pass", "auth.password"]]);
         if (pass.length < 8){ markFields([$("#na-pass", root)]); return authError(root, t("auth.passwordHint")); }
+        const age = $("#na-age", root), terms = $("#na-terms", root);
+        if (!age.checked || !terms.checked){
+          markFields([age, terms].filter(x => !x.checked));
+          authError(root, [age.checked ? "" : t("lgl.needAge", { age: MIN_AGE }), terms.checked ? "" : t("lgl.needAccept")].filter(Boolean).join(" "));
+          return $("#na-err", root).scrollIntoView({ block: "nearest" });
+        }
         let signedIn;
         const pro = isPro();
-        try{ signedIn = await Remote.signUp(mail, pass, { first: personName(first, ""), last: personName("", last), full: name }, pro); }
+        try{ signedIn = await Remote.signUp(mail, pass, { first: personName(first, ""), last: personName("", last), full: name }, pro, { version: TERMS_VERSION, minAge: MIN_AGE }); }
         catch(e){ return authError(root, authMessage(e)); }
         Modal.close();
         if (!signedIn){ checkMailModal(mail); return; }

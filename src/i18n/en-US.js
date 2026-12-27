@@ -1,7 +1,9 @@
 /* ALTARIS™ — dictionnaire English (en-US)
    © 2026 ALTARIS™. All rights reserved.
    Fichier plat clé → chaîne : confiable à un traducteur tel quel. */
+import LEGAL from "./legal-en.js";
 export default {
+  ...LEGAL,
   "app.confidential": "Confidential & Proprietary",
   "app.version": "Version",
   "g.save": "Save",

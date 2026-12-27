@@ -177,6 +177,25 @@ modèles dont les liens pointent vers le site :
 `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=email` (inscription),
 `type=recovery` (mot de passe), `type=invite` (invitation).
 
+### Pages légales et acceptation
+
+Mentions légales, conditions d'utilisation et de vente, politique de
+confidentialité : `/#legal/notice`, `/#legal/terms`, `/#legal/privacy`, lisibles
+sans compte. **Ce sont des projets à faire relire par un professionnel du droit.**
+
+- **Compléter :** `LEGAL_INFO` dans `src/config.js`. Une information vide
+  s'affiche en surligné « À compléter ». Une fois tout rempli et relu, passer
+  `LEGAL_DRAFT` à `false` (un test le refuse s'il manque quelque chose).
+- **Modifier un texte :** `src/i18n/legal-fr.js` et `legal-en.js`, puis changer
+  `TERMS_VERSION`.
+- **Preuve d'acceptation :** la migration `20261012000000_terms_acceptance.sql`
+  enregistre la version, l'âge minimum déclaré (`MIN_AGE`) et la date du serveur
+  dans `terms_acceptances`, à la création du compte. L'appliquer **avant** de
+  mettre en ligne cette version, sinon les inscriptions ne laissent pas de trace.
+- **Pas couvert :** les comptes déjà créés ou invités n'ont rien accepté, et
+  une nouvelle version n'est pas redemandée. Un compte créé sans passer par
+  l'application n'est pas refusé : il n'a simplement pas de ligne.
+
 ### Devenir coach (vérification des pièces)
 
 Migration `20261011000000_coach_applications.sql`. À l'inscription, on choisit
@@ -340,7 +359,13 @@ Rappel des points signalés lors de la livraison :
 - [x] Consentement explicite RGPD article 9 pour les données de santé (écran de consentement, retrait avec effacement)
 - [ ] AIPD (analyse d'impact) et registre des traitements
 - [ ] Les messages d'alerte douleur envoyés au coach restent dans la messagerie après un retrait de consentement
-- [ ] Politique de conservation et de suppression des données
+- [ ] Politique de conservation et de suppression des données (durées à fixer dans `LEGAL_INFO`, puis purges automatiques à écrire)
+- [ ] Compléter `LEGAL_INFO` et faire relire les pages légales par un professionnel du droit
+- [ ] Confirmer l'âge minimum (`MIN_AGE`, 18 ans proposé) : en dessous de 18 ans il faut l'accord des parents pour l'abonnement et, avant 15 ans, pour les données
+- [ ] Rétractation en ligne (« Renoncer au contrat ici »), résiliation en ligne et demande de démarrage immédiat avant paiement : annoncées dans les conditions, pas encore dans l'application
+- [ ] Rappel par e-mail avant le renouvellement d'un abonnement annuel
+- [ ] Faire accepter les conditions aux comptes déjà créés ou invités
+- [ ] Remplacer meet.jit.si et héberger les polices Google sur le site (transferts hors UE)
 - [ ] Vérifier si l'hébergement de données de santé pour le compte de tiers déclenche la certification **HDS** en France
 - [ ] Unités impériales (livres, pouces) si le marché en-US est visé
 - [ ] Ne réintroduire aucune revendication chiffrée de réduction du risque de blessure
