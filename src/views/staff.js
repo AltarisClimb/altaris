@@ -41,7 +41,7 @@ function viewFleet(me){
       '<button class="btn sm ghost noprint" data-act="print">' + ic("print") + esc(t("g.print")) + '</button></div>' +
 
     '<div class="grid g4">' +
-      kpi(t("nav.athletes"), String(list.length), "", t("co.fleet")) +
+      kpi(t("nav.athletes"), String(list.length), "", "") +
       kpi(t("co.alerts"), String(sum(withAlerts.map(x => x.al.length))), "", totalCrit + " " + t("pn.redFlag").toLowerCase(), totalCrit ? "crit" : "") +
       kpi(t("cal.actualLoad"), fmtNum(sum(list.map(c => monotonyStrain(c.id).weekly))), t("ld.au"), t("ov.weekLoad")) +
       kpi(t("ts.title"), String(list.filter(c => latestAssessment(c.id)).length) + " / " + list.length, "", t("ts.history")) +
@@ -204,8 +204,8 @@ function viewAccounts(){
 
     '<div class="grid g4">' +
       kpi(t("role.admin"), String(counts.admin), "", t("nav.accounts")) +
-      kpi(t("role.coach"), String(counts.coach), "", t("co.fleet")) +
-      kpi(t("role.climber"), String(counts.climber), "", t("nav.athletes")) +
+      kpi(t("role.coach"), String(counts.coach), "", t("nav.accounts")) +
+      kpi(t("role.climber"), String(counts.climber), "", t("nav.accounts")) +
       kpi(t("nav.tests"), String(Store.list("assessments").filter(a => a.status === "complete").length), "", t("ts.history")) +
     '</div>' +
 
