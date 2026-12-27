@@ -2,7 +2,6 @@ import { addDays, diffDays, esc, sum, today, weekStart } from "../core.js";
 import { Store, config } from "../data.js";
 import { Remote } from "../remote.js";
 import { sessionStart, upcomingForAgenda, weekdayIndex } from "../domain/calendar.js";
-import { exById, exName } from "../domain/exercises.js";
 import { gradePair, trackFor } from "../domain/grades.js";
 import { DOMAIN_ORDER, assessmentsOf, band, latestAssessment, limiters } from "../domain/scoring.js";
 import { acwrZone, computeACWR, monotonyStrain } from "../domain/workload.js";
@@ -12,7 +11,7 @@ import { ic } from "../ui/icons.js";
 import { info } from "../ui/glossary.js";
 import { calDate, calMode, calToolbar, monthView, yearView } from "./calendar.js";
 import { DAYS } from "./onboarding.js";
-import { progressPanel } from "./progress.js";
+import { badgesPanel, progressPanel } from "./progress.js";
 import { benchPanel, loadsPanel } from "./training.js";
 import { logbookPanel } from "./logbook.js";
 import { recapLinks } from "./recap.js";
@@ -30,11 +29,10 @@ function sessionsOf(userId){
 function nextSession(userId){
   return sessionsOf(userId).find(s => s.status === "planned" && diffDays(s.date, today()) >= 0) || null;
 }
-function pendingValidation(userId){
-  return sessionsOf(userId).filter(s => s.status === "planned" && diffDays(today(), s.date) > 0);
-}
 function activePain(userId){ return Store.list("pain").filter(p => p.userId === userId && p.status === "active"); }
 
+/* Progrès : trois volets, l'essentiel d'abord. */
+const PR_TABS = ["main", "log", "load"];
 function viewOverview(user){
   const u = user, p = u.profile || {};
   const track = trackFor(p);
@@ -42,8 +40,6 @@ function viewOverview(user){
   const ms = monotonyStrain(u.id);
   const la = latestAssessment(u.id);
   const lim = limiters(u.id);
-  const next = nextSession(u.id);
-  const pend = pendingValidation(u.id);
   const pains = activePain(u.id);
   const cfg = config();
   const series = acwrSeries(u.id, 42, View.acwrMethod);
@@ -55,30 +51,41 @@ function viewOverview(user){
     return Object.entries(m).map(([k,v]) => ({ k: t("st."+k), v })).sort((x,y) => y.v - x.v);
   })();
 
-  return '<div class="stack lg">' +
-    /* header */
-    '<div class="sec-head"><div><span class="eyebrow acc">' + esc(t("role.climber.portal")) + '</span>' +
-      '<h2>' + esc(t("ov.hello")) + ', ' + esc(u.name.split(" ")[0]) + '</h2>' +
-      '<p>' + esc(track === "advanced" ? t("on.routeAdv") : t("on.routeBeg")) + ' · ' +
-        esc(gradePair(p, LANG === "en")) + '</p></div>' +
-      '<div class="row tight noprint">' +
-        '<button class="btn sm" data-act="pain-new">' + ic("pain") + esc(t("ov.reportPain")) + '</button>' +
-        '<button class="btn sm ghost" data-act="print">' + ic("print") + esc(t("g.print")) + '</button></div></div>' +
+  const zone = acwrZone(a.ratio);
+  const tab = PR_TABS.includes(View.prTab) ? View.prTab : "main";
+  /* Les trois volets sont toujours dans la page : l'impression les sort tous. */
+  const pane = (id, html) => '<div class="stack lg pr-pane' + (tab === id ? ' on' : '') + '">' + html + '</div>';
 
-    /* progrès en clair et badges, avant les chiffres techniques */
-    progressPanel(u) +
-    logbookPanel(u, true) +
-    loadsPanel(u, true) +
-    videoPanel(u, true) +
-    recapLinks(u) +
+  /* L'essentiel : ce qui progresse, ce qui est à travailler, la forme du moment. */
+  const main = progressPanel(u) +
+    (lim ? '<div class="grid g2">' +
+      '<div class="panel pad"><div class="stripe crit stack sm" style="gap:2px"><span class="eyebrow">' + esc(t("ov.toWork")) + '</span>' +
+        '<div style="font-weight:600;font-size:15px">' + esc(t("d."+lim.weak[0])) + '</div>' +
+        '<div class="dim tiny">' + esc(t("ts.score")) + ' ' + Math.round(lim.weak[1]) + '/100</div></div></div>' +
+      '<div class="panel pad"><div class="stripe good stack sm" style="gap:2px"><span class="eyebrow">' + esc(t("ov.strength")) + '</span>' +
+        '<div style="font-weight:600;font-size:15px">' + esc(t("d."+lim.strong[0])) + '</div>' +
+        '<div class="dim tiny">' + esc(t("ts.score")) + ' ' + Math.round(lim.strong[1]) + '/100 · ' + esc(t(band(lim.strong[1]).k)) + '</div></div></div>' +
+    '</div>' : '') +
+    (a.ratio != null ? '<button class="panel pr-zone" data-act="progress-tab" data-v="load">' +
+      '<span class="gr"><span class="eyebrow">' + esc(t("pg.loadNow")) + '</span><b>' + esc(t(zone.key)) + '</b></span>' +
+      '<span class="lvdot" style="background:var(--' + (zone.cls || "ink-3") + ')"></span>' + ic("chevR", "chev") + '</button>' : '') +
+    '<div class="panel pad stack sm">' +
+      '<div class="between"><span class="eyebrow">' + esc(t("ov.profile")) + '</span>' +
+        (la ? '<span class="chip">' + esc(fmtDate(la.date, {day:"2-digit",month:"short",year:"numeric"})) + '</span>' : "") + '</div>' +
+      (la ? radarChart(domains, [{ label: fmtDate(la.date), color:"var(--accent)", values: la.scores || {} }]
+            .concat((function(){ const prev = assessmentsOf(u.id).filter(x => x.status==="complete")[1];
+              return prev ? [{ label: t("ts.previous") + " · " + fmtDate(prev.date), color:"var(--s2)", dash:true, values: prev.scores || {} }] : []; })()))
+          : '<div class="empty">' + ic("test") + '<div class="t">' + esc(t("ts.noTests")) + '</div>' +
+            '<div class="d">' + esc(t("ts.completeD")) + '</div>' +
+            '<button class="btn pri sm" style="margin-top:12px" data-act="tab" data-v="tests">' + esc(t("ov.doTest")) + '</button></div>') +
+    '</div>' +
+    badgesPanel(u);
 
-    /* alerts */
-    (pains.length ? '<div class="notice ' + (Math.max(...pains.map(x=>x.eva)) >= cfg.painAlert ? "crit" : "warn") + '">' + ic("alert") +
-      '<span><b>' + esc(t("pn.active")) + ' (' + pains.length + ')</b> — ' +
-      pains.map(x => esc(painLabel(x.location)) + " " + x.eva + "/10").join(" · ") +
-      ' <button data-act="tab" data-v="profile" style="color:inherit;text-decoration:underline;font-weight:600">' + esc(t("g.viewAll")) + '</button></span></div>' : "") +
+  /* Le carnet : ce que le grimpeur note lui-même. */
+  const log = logbookPanel(u, true) + loadsPanel(u, true) + videoPanel(u, true) + recapLinks(u);
 
-    /* load strip */
+  /* L'analyse : charge d'entraînement et repères chiffrés, pour qui veut le détail. */
+  const load =
     '<div class="g-load">' +
       '<div class="panel pad stack sm" style="align-content:start">' +
         '<div class="between"><span class="eyebrow">' + esc(t("ov.acwr")) + info("acwr") + '</span>' +
@@ -98,64 +105,34 @@ function viewOverview(user){
             (!la || diffDays(today(), la.date) > cfg.testValidityDays) ? "warn" : "") +
       '</div>' +
     '</div>' +
-
-    /* next session + validations */
-    '<div class="grid g2">' +
-      '<div class="panel stack sm" style="padding:15px">' +
-        '<span class="eyebrow">' + esc(t("ov.nextSession")) + '</span>' +
-        (next ? sessionCard(next, true) :
-          '<div class="empty" style="padding:20px 8px">' + ic("cal") + '<div class="t">' + esc(t("ov.noSession")) + '</div>' +
-          '<div class="d">' + esc(t("ov.noSessionD")) + '</div></div>') +
-      '</div>' +
-      '<div class="panel stack sm" style="padding:15px">' +
-        '<div class="between"><span class="eyebrow">' + esc(t("ov.toValidate")) + '</span>' +
-          (pend.length ? '<span class="chip warn">' + pend.length + '</span>' : '') + '</div>' +
-        (pend.length ? '<div class="rows">' + pend.slice(0,4).map(s =>
-            '<button class="rw" data-act="validate" data-v="' + esc(s.id) + '">' +
-              '<span class="gr"><span class="t1">' + esc(s.title) + '</span>' +
-              '<span class="t2">' + esc(fmtDate(s.date, {weekday:"short",day:"2-digit",month:"short"})) + ' · ' + esc(t("st."+s.type)) + '</span></span>' +
-              '<span class="chip acc">' + esc(t("ov.validate")) + '</span></button>').join("") + '</div>'
-          : '<div class="empty" style="padding:20px 8px">' + ic("check") + '<div class="t">' + esc(t("g.none")) + '</div>' +
-            '<div class="d">' + esc(t("ov.toValidateD")) + '</div></div>') +
-      '</div>' +
-    '</div>' +
-
-    /* performance profile */
-    '<div class="g-split">' +
-      '<div class="panel pad stack sm">' +
-        '<div class="between"><span class="eyebrow">' + esc(t("ov.profile")) + '</span>' +
-          (la ? '<span class="chip">' + esc(fmtDate(la.date, {day:"2-digit",month:"short",year:"numeric"})) + '</span>' : "") + '</div>' +
-        (la ? radarChart(domains, [{ label: fmtDate(la.date), color:"var(--accent)", values: la.scores || {} }]
-              .concat((function(){ const prev = assessmentsOf(u.id).filter(x => x.status==="complete")[1];
-                return prev ? [{ label: t("ts.previous") + " · " + fmtDate(prev.date), color:"var(--s2)", dash:true, values: prev.scores || {} }] : []; })()))
-            : '<div class="empty">' + ic("test") + '<div class="t">' + esc(t("ts.noTests")) + '</div>' +
-              '<div class="d">' + esc(t("ts.completeD")) + '</div>' +
-              '<button class="btn pri sm" style="margin-top:12px" data-act="tab" data-v="tests">' + esc(t("ov.doTest")) + '</button></div>') +
-      '</div>' +
-      '<div class="stack sm">' +
-        (lim ? '<div class="panel pad stack sm">' +
-          '<div class="stripe crit stack sm" style="gap:2px"><span class="eyebrow">' + esc(t("ov.limiter")) + '</span>' +
-            '<div style="font-weight:600;font-size:15px">' + esc(t("d."+lim.weak[0])) + '</div>' +
-            '<div class="dim tiny">' + esc(t("ts.score")) + ' ' + Math.round(lim.weak[1]) + '/100 · ' + esc(t("b.limiting")) + '</div></div>' +
-          '<div class="stripe good stack sm" style="gap:2px"><span class="eyebrow">' + esc(t("ov.strength")) + '</span>' +
-            '<div style="font-weight:600;font-size:15px">' + esc(t("d."+lim.strong[0])) + '</div>' +
-            '<div class="dim tiny">' + esc(t("ts.score")) + ' ' + Math.round(lim.strong[1]) + '/100 · ' + esc(t(band(lim.strong[1]).k)) + '</div></div>' +
-          '</div>' : "") +
-        (typeRows.length ? '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("cal.actualLoad")) + ' · 28 ' + esc(t("g.days")) + '</span>' +
-          typeBars(typeRows) + '</div>' : "") +
-      '</div>' +
-    '</div>' +
-
+    (typeRows.length ? '<div class="panel pad stack sm"><span class="eyebrow">' + esc(t("cal.actualLoad")) + ' · 28 ' + esc(t("g.days")) + '</span>' +
+      typeBars(typeRows) + '</div>' : "") +
     benchPanel(u, la) +
-
-    /* workload */
     '<div class="panel pad stack sm">' +
       '<div class="between"><span class="eyebrow">' + esc(t("ld.title")) + ' · 42 ' + esc(t("g.days")) + '</span>' +
         '<span class="chip">' + esc(t("ld.method")) + ' : ' + esc(t((View.acwrMethod||cfg.acwrMethod) === "ewma" ? "ld.ewma" : "ld.ra")) + '</span></div>' +
       workloadChart(series) +
       '<details class="dim tiny" style="margin-top:2px"><summary style="cursor:pointer;font-weight:600;color:var(--ink-2)">' +
         esc(t("ld.disclaimer")) + '</summary><p style="margin-top:6px;line-height:1.6">' + esc(t("ld.disclaimerD")) + '</p></details>' +
-    '</div>' +
+    '</div>';
+
+  return '<div class="stack lg">' +
+    '<div class="sec-head"><div><h2>' + esc(t("nav.progress")) + '</h2>' +
+      '<p>' + esc(track === "advanced" ? t("on.routeAdv") : t("on.routeBeg")) + ' · ' +
+        esc(gradePair(p, LANG === "en")) + '</p></div>' +
+      '<div class="row tight noprint">' +
+        '<button class="btn sm" data-act="pain-new">' + ic("pain") + esc(t("ov.reportPain")) + '</button>' +
+        '<button class="btn sm ghost" data-act="print">' + ic("print") + esc(t("g.print")) + '</button></div></div>' +
+
+    (pains.length ? '<div class="notice ' + (Math.max(...pains.map(x=>x.eva)) >= cfg.painAlert ? "crit" : "warn") + '">' + ic("alert") +
+      '<span><b>' + esc(t("pn.active")) + ' (' + pains.length + ')</b> — ' +
+      pains.map(x => esc(painLabel(x.location)) + " " + x.eva + "/10").join(" · ") +
+      ' <button data-act="tab" data-v="profile" style="color:inherit;text-decoration:underline;font-weight:600">' + esc(t("g.viewAll")) + '</button></span></div>' : "") +
+
+    '<div class="seg pr-seg noprint" role="tablist" aria-label="' + esc(t("nav.progress")) + '">' + PR_TABS.map(id =>
+      '<button role="tab" aria-selected="' + (tab === id) + '" class="' + (tab === id ? "on" : "") + '" data-act="progress-tab" data-v="' + id + '">' +
+        esc(t("pg.tab." + id)) + '</button>').join("") + '</div>' +
+    pane("main", main) + pane("log", log) + pane("load", load) +
   '</div>';
 }
 
@@ -164,26 +141,6 @@ function kpi(k, v, unit, sub, cls, term){
   return '<div class="kpi ' + (cls||"") + '"><span class="k">' + esc(k) + (term ? info(term) : '') + '</span>' +
     '<span class="v">' + esc(v) + (unit ? '<small>' + esc(unit) + '</small>' : '') + '</span>' +
     (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</div>';
-}
-
-function sessionCard(s, showAction){
-  const done = s.status === "done";
-  const tm = sessionStart(s, (Store.get("users", s.userId) || {}).profile);
-  return '<div class="stack sm">' +
-    '<div class="row" style="gap:8px"><span class="chip acc">' + esc(fmtDate(s.date, {weekday:"long",day:"numeric",month:"long"})) + (tm ? ' · ' + esc(tm) : '') + '</span>' +
-      '<span class="chip">' + esc(t("st."+s.type)) + '</span>' +
-      '<span class="chip">' + (done ? s.actualMin : s.plannedMin) + ' ' + esc(t("g.min")) + '</span>' +
-      (done ? '<span class="chip good">RPE ' + s.rpe + ' · ' + fmtNum(s.load) + ' ' + esc(t("ld.au")) + '</span>' : '') + '</div>' +
-    '<div style="font-family:var(--serif);font-size:20px;font-weight:600">' + esc(s.title) + '</div>' +
-    (s.notes ? '<p class="muted small" style="line-height:1.55">' + esc(s.notes) + '</p>' : '') +
-    ((s.exercises||[]).length ? '<div class="row tight">' + s.exercises.slice(0,5).map(id => {
-      const e = exById(id); return e ? '<span class="chip">' + esc(exName(e)) + '</span>' : ""; }).join("") +
-      ((s.exercises||[]).length > 5 ? '<span class="chip">+' + ((s.exercises||[]).length - 5) + '</span>' : '') + '</div>' : '') +
-    (showAction ? '<div class="row tight noprint"><button class="btn sm pri" data-act="session-open" data-v="' + esc(s.id) + '">' +
-      ic("list") + esc(t("cal.sessionSheet")) + '</button>' +
-      (diffDays(today(), s.date) >= 0 && !done ? '<button class="btn sm" data-act="validate" data-v="' + esc(s.id) + '">' + ic("check") + esc(t("ov.validate")) + '</button>' : '') +
-      '</div>' : '') +
-  '</div>';
 }
 
 /* ================================================================
@@ -372,4 +329,4 @@ function painLabel(k){
 }
 const PAIN_SITES = ["finger_a2","finger_a4","finger_other","elbow_med","elbow_lat","shoulder","wrist","back","hamstring","knee","ankle","other"];
 
-export { PAIN_SITES, activePain, kpi, nextSession, painLabel, pendingValidation, sessionCard, sessionsOf, viewCalendar, viewOverview };
+export { PAIN_SITES, activePain, kpi, nextSession, painLabel, sessionsOf, viewCalendar, viewOverview };

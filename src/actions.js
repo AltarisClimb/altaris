@@ -25,6 +25,7 @@ import { freeSessionModal, gearModal, goalModal } from "./views/training.js";
 import { videoModal, videoNewModal } from "./views/videos.js";
 import { ascentModal } from "./views/logbook.js";
 import { recapModal } from "./views/recap.js";
+import { badgesModal } from "./views/progress.js";
 import { proApplyModal, proApproveModal, proDocModal, proRejectModal } from "./views/pro.js";
 import { planPreviewModal, signatureModal } from "./views/signature.js";
 import { sessionsOf } from "./views/climber.js";
@@ -188,6 +189,9 @@ const ACTIONS = {
     if (!await Store.put("users", v, Object.assign({}, u, { status: u.status === "suspended" ? "active" : "suspended" }))) return;
     audit("account_status", u.name + " → " + (u.status === "suspended" ? "active" : "suspended"));
   },
+  /* --- Progrès : volet affiché, tous les badges --- */
+  "progress-tab": (v) => { View.prTab = v; window.scrollTo(0,0); render(); },
+  "badges-open": () => badgesModal(Session.live().id),
   "acwr-m": (v) => { View.acwrMethod = v; render(); },
   /* --- calendrier : vue (jour, semaine, mois, année) et navigation --- */
   "cal-mode": (v) => { View.calMode = v; render(); },

@@ -579,6 +579,14 @@ button.excard:hover{border-color:var(--accent-line); transform:translateY(-1px)}
 .bd-p{width:70%; height:4px; border-radius:2px; background:var(--surface-3); overflow:hidden}
 .bd-p span{display:block; height:100%; background:var(--accent)}
 .bd-n{font:500 10px var(--mono); color:var(--ink-3)}
+.bd-row{display:flex; flex-wrap:wrap; gap:8px 12px; font-size:24px; line-height:1.2}
+/* Progrès : trois volets ; à l'impression, tous sont sortis. */
+.pr-pane:not(.on){display:none}
+@media print{.pr-pane:not(.on){display:flex}}
+.pr-seg{display:flex}
+.pr-seg button{flex:1 1 0}
+.pr-zone{display:flex; align-items:center; gap:12px; width:100%; padding:14px 16px; text-align:left}
+.pr-zone .gr{display:flex; flex-direction:column; gap:4px; flex:1 1 auto; min-width:0}
 .bd-new{grid-template-columns:repeat(auto-fit, minmax(110px, 140px)); justify-content:center}
 .bd-new .bd{animation:pl-pop .6s .2s cubic-bezier(.2,1.6,.4,1) both}
 

@@ -19,6 +19,7 @@ const View = {
   inboxFor: null,         // « À traiter » : grimpeur choisi (null = tous)
   calFor: null,           // whose calendar a coach is looking at
   acwrMethod: null,
+  prTab: "main",          // Progrès : "main" (l'essentiel) | "log" (carnet) | "load" (analyse)
   thread: null,
   threadOpen: false,      // téléphone : fil ouvert (sinon la liste des conversations)
   emojiOpen: false,

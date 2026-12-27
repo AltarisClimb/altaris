@@ -6,6 +6,7 @@ import { esc } from "../core.js";
 import { Store } from "../data.js";
 import { badges, qualityDeltas } from "../domain/progress.js";
 import { fmtDate, t } from "../i18n/index.js";
+import { Modal } from "../ui/feedback.js";
 import { sessionsOf } from "./climber.js";
 
 const BADGE_ICON = { first: "🎯", ten: "🔟", fifty: "🏅", hours10: "⏱️", fullWeek: "✅",
@@ -26,8 +27,6 @@ function badgeTile(b){
 
 function progressPanel(u){
   const deltas = qualityDeltas(Store.list("assessments").filter(a => a.userId === u.id));
-  const list = badgesOf(u.id);
-  const earned = list.filter(b => b.earned).length;
   return '<div class="panel pad stack">' +
     '<div class="between"><span class="eyebrow">' + esc(t("pg.title")) + '</span>' +
       '<button class="btn xs" data-act="tab" data-v="tests">' + esc(t("nav.tests")) + '</button></div>' +
@@ -39,9 +38,23 @@ function progressPanel(u){
           '<span class="pg-d-s">' + Math.round(d.from) + ' → ' + Math.round(d.to) + '</span></div>').join("") + '</div>' +
         '<p class="dim tiny">' + esc(t("pg.since", { date: fmtDate(deltas[0].since, { day: "numeric", month: "long", year: "numeric" }) })) + '</p>'
       : '<p class="small muted">' + esc(t("pg.needTwo")) + '</p>') +
-    '<div class="between"><span class="eyebrow">' + esc(t("pg.badges")) + '</span><span class="small muted">' + earned + '/' + list.length + '</span></div>' +
-    '<div class="bd-grid">' + list.map(badgeTile).join("") + '</div>' +
   '</div>';
 }
 
-export { BADGE_ICON, badgeTile, badgesOf, progressPanel };
+/** Badges en bref : les gagnés en une ligne, les deux plus proches, le reste dans une fenêtre. */
+function badgesPanel(u){
+  const list = badgesOf(u.id), earned = list.filter(b => b.earned);
+  const near = list.filter(b => !b.earned).sort((a, b) => b.value / b.target - a.value / a.target).slice(0, 2);
+  return '<div class="panel pad stack">' +
+    '<div class="between"><span class="eyebrow">' + esc(t("pg.badges")) + ' · ' + earned.length + '/' + list.length + '</span>' +
+      '<button class="btn xs" data-act="badges-open">' + esc(t("g.viewAll")) + '</button></div>' +
+    (earned.length ? '<div class="bd-row">' + earned.map(b => '<span role="img" title="' + esc(t("bd." + b.id)) + '" aria-label="' + esc(t("bd." + b.id)) + '">' +
+      BADGE_ICON[b.id] + '</span>').join("") + '</div>' : '') +
+    (near.length ? '<div class="bd-grid">' + near.map(badgeTile).join("") + '</div>' : '') +
+  '</div>';
+}
+function badgesModal(userId){
+  Modal.open({ title: t("pg.badges"), wide: true, body: '<div class="bd-grid">' + badgesOf(userId).map(badgeTile).join("") + '</div>' });
+}
+
+export { BADGE_ICON, badgeTile, badgesModal, badgesOf, badgesPanel, progressPanel };
