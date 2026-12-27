@@ -716,6 +716,8 @@ export default {
   "co.alertTest": "Assessment due",
   "co.lastActive": "Last active",
   "co.openFile": "Open file",
+  "co.forWho": "For which climber?",
+  "co.pickClimber": "Choose a climber",
   "co.medical": "Medical & injury file",
   "co.plan": "Plan",
   "co.athleteFile": "Athlete file",

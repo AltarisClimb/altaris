@@ -716,6 +716,8 @@ export default {
   "co.alertTest": "Bilan à refaire",
   "co.lastActive": "Dernière activité",
   "co.openFile": "Ouvrir la fiche",
+  "co.forWho": "Pour quel grimpeur ?",
+  "co.pickClimber": "Choisissez un grimpeur",
   "co.medical": "Fiche médicale & blessures",
   "co.plan": "Planifier",
   "co.athleteFile": "Fiche athlète",

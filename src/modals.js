@@ -155,14 +155,22 @@ function rpeModal(id){
   });
 }
 
+/** Crée ou modifie une séance. À la création, le grimpeur se choisit dans la
+ *  fenêtre : userId ne fait que le présélectionner (vide = à choisir). */
 function blockEditor(userId, date, editId){
   const me = Session.live();
   const ex = editId ? Store.get("sessions", editId) : null;
   const routines = Store.list("routines").filter(r => r.coachId === me.id);
   let picked = new Set((ex && ex.exercises) || []);
-  const athlete = Store.get("users", userId);
-  const startTime = (ex && ex.time) ||
-    sessionStart({ date: (ex && ex.date) || date || today() }, athlete && athlete.profile) || DEFAULT_TIME;
+  const team = Access.climbers();
+  if (!userId && team.length === 1) userId = team[0].id;
+  if (userId && !team.some(c => c.id === userId)){ const c = Store.get("users", userId); if (c) team.unshift(c); }
+  /* Par défaut, l'heure du créneau déclaré par le grimpeur ce jour-là. */
+  const usualTime = (d) => {
+    const athlete = Store.get("users", userId);
+    return sessionStart({ date: d }, athlete && athlete.profile) || DEFAULT_TIME;
+  };
+  const startTime = (ex && ex.time) || usualTime((ex && ex.date) || date || today());
   const render_ = (root) => {
     $("#be-ex", root).innerHTML = picked.size
       ? Array.from(picked).map(id => { const e = exById(id); return e ?
@@ -173,6 +181,10 @@ function blockEditor(userId, date, editId){
   Modal.open({
     title: ex ? t("g.edit") : t("co.assignBlock"), wide: true,
     body: '<div class="stack">' +
+      (!ex && team.length ? '<label class="f"><span class="lb">' + esc(t("co.forWho")) + '</span><select class="inp" id="be-who">' +
+        (userId ? '' : '<option value="" selected>' + esc(t("co.pickClimber")) + '</option>') +
+        team.map(c => '<option value="' + esc(c.id) + '"' + (c.id === userId ? " selected" : "") + '>' + esc(c.name) + '</option>').join("") +
+        '</select></label>' : '') +
       '<div class="grid g2">' +
         '<label class="f"><span class="lb">' + esc(t("co.blockTitle")) + '</span>' +
           '<input class="inp" id="be-title" value="' + esc(ex ? ex.title : "") + '" placeholder="' + esc(t("co.blockTitle")) + '"></label>' +
@@ -209,6 +221,14 @@ function blockEditor(userId, date, editId){
       '<button class="btn pri" id="be-ok">' + ic("check") + esc(t("g.save")) + '</button>',
     onMount(root){
       render_(root);
+      /* Changer de grimpeur propose son heure habituelle, sauf si le coach a déjà réglé l'heure. */
+      const who = $("#be-who", root);
+      let timeSet = !!ex;
+      $("#be-time", root).addEventListener("input", () => { timeSet = true; });
+      if (who) who.onchange = () => {
+        userId = who.value;
+        if (!timeSet) $("#be-time", root).value = usualTime($("#be-date", root).value || today());
+      };
       $("#be-int", root).addEventListener("input", e => $("#be-iv", root).textContent = e.target.value);
       $("#be-add", root).onclick = () => { picked.add($("#be-pick", root).value); render_(root); };
       $$("[data-routine]", root).forEach(b => b.onclick = () => {
@@ -233,7 +253,7 @@ function blockEditor(userId, date, editId){
       $("#be-ok", root).onclick = async () => {
         const title = $("#be-title", root).value.trim();
         if (!title) return toast(t("er.required"), "crit");
-        if (!userId) return toast(t("co.noAthletesD"), "crit");
+        if (!userId){ if (who) who.focus(); return toast(team.length ? t("co.pickClimber") : t("co.noAthletesD"), "crit"); }
         const id = ex ? ex.id : uid("s");
         await Store.put("sessions", id, Object.assign({}, ex || {}, {
           id, userId, coachId: me.id, date: $("#be-date", root).value, time: $("#be-time", root).value || null, title,

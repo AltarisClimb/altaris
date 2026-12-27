@@ -251,7 +251,7 @@ const ACTIONS = {
   "ex-lv": (v) => { View.exFilter.lv = v; render(); },
   "ex-open": (v) => exerciseModal(v),
   "ex-reset": () => { View.exFilter = { cat:"all", lv:"all", q:"" }; render(); },
-  "routine-new": () => blockEditor((Access.climbers()[0]||{}).id || "", today(), null),
+  "routine-new": () => blockEditor("", today(), null),
   "routine-del": async (v) => { await Store.del("routines", v); audit("routine_deleted", v); },
   "video-check": () => videoCheckModal(),
   "msg-send": async (v) => {

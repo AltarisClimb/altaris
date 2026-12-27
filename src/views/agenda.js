@@ -167,7 +167,7 @@ function viewAgenda(me){
   const mode = View.calMode;
   return '<div class="sec-head"><div><span class="eyebrow acc">' + esc(t("cal.title")) + '</span>' +
       '<h2>' + esc(t("ag.title")) + '</h2><p>' + esc(t("ag.sub")) + '</p></div>' +
-      (Access.climbers().length ? '<div class="row tight noprint"><button class="btn sm pri" data-act="block-new" data-v="' + esc(Access.climbers()[0].id) + '">' +
+      (Access.climbers().length ? '<div class="row tight noprint"><button class="btn sm pri" data-act="block-new" data-v="">' +
         ic("plus") + esc(t("cal.addBlock")) + '</button></div>' : '') + '</div>' +
     toolbar(mode) + (mode === "month" ? monthHtml(me) : weekHtml(me)) +
     (Remote.client ? '' : '<p class="dim tiny">' + esc(t("ag.localNote")) + '</p>');
