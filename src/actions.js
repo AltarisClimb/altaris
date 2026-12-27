@@ -12,7 +12,7 @@ import { downloadFile, exportPayload, saveFile } from "./export.js";
 import { Remote } from "./remote.js";
 import { fmtDate, fmtNum, t } from "./i18n/index.js";
 import { render, renderDebounced } from "./main.js";
-import { accountEditModal, availModal, blockEditor, calendarSubscribeModal, deleteAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent } from "./modals.js";
+import { accountEditModal, availModal, blockEditor, calendarSubscribeModal, copyWeekModal, deleteAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent } from "./modals.js";
 import { purgeDemo, seedDemo } from "./seed.js";
 import { toast } from "./ui/feedback.js";
 import { askPin, newAccountModal, remoteForgot, remoteSetPassword, remoteSignIn, resendFromLogin } from "./views/auth.js";
@@ -245,6 +245,7 @@ const ACTIONS = {
   "agenda-day": (v) => { View.calDate = v; View.calMode = "week"; window.scrollTo(0, 0); render(); },
   "session-open": (v) => sessionSheet(v),
   validate: (v) => withPlan("train", "pl.whyTrain", () => rpeModal(v)),
+  "week-copy": (v, el) => copyWeekModal(v, el.dataset.d),
   "block-new": (v, el) => blockEditor(v, el.dataset.d || null, null),
   "avail-edit": () => availModal(),
   "pain-new": () => withHealthConsent(painModal),

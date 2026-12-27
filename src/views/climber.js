@@ -161,6 +161,8 @@ function planningGrid(user){
       '<h2>' + esc(asCoach ? u.name : t("nav.calendar")) + '</h2></div>' +
       '<div class="row tight noprint">' +
         (asCoach && Remote.client ? '<button class="btn sm" data-act="call-slots">' + ic("video") + esc(t("vc.slots")) + '</button>' : '') +
+        (mode === "week" && inWeek.some(s => !s.retest && !s.adhoc) ? '<button class="btn sm" data-act="week-copy" data-v="' + esc(u.id) + '" data-d="' + ws + '">' +
+          ic("copy") + esc(t("cal.dupWeek")) + '</button>' : '') +
         (asCoach ? '<button class="btn sm pri" data-act="block-new" data-v="' + esc(u.id) + '"' + (mode === "day" ? ' data-d="' + calDate() + '"' : '') + '>' +
           ic("plus") + esc(t("cal.addBlock")) + '</button>' : '') +
       '</div></div>' + calToolbar();

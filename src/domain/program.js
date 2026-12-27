@@ -8,7 +8,7 @@
    Avec un objectif daté, la phase du jour (periodization.js) choisit le thème
    et l'intensité ; le matériel déclaré écarte les exercices infaisables ; un
    re-test dû prend la place d'une séance. */
-import { addDays, today } from "../core.js";
+import { addDays, diffDays, today } from "../core.js";
 import { weekdayIndex } from "./calendar.js";
 import { usable } from "./gear.js";
 import { PHASE_INTENSITY, PHASE_THEMES, phaseOn } from "./periodization.js";
@@ -24,6 +24,23 @@ const DOMAIN_CAT = { finger: "doigts", pull: "tirage", power: "pliometrie", endu
                      mobility: "mobilite", volume: "equilibre", technique: "equilibre", resilience: "antagonistes" };
 const INTENSITY = [5, 6, 7, 4];                 // semaine 4 : décharge
 const DEFAULT_DAYS = [{ day: 0, start: "18:00" }, { day: 2, start: "18:00" }, { day: 4, start: "18:00" }];
+
+/** Copie d'une séance vers un autre jour : seul le contenu suit (ni résultat, ni retour,
+    ni ajustement automatique : on repart des valeurs voulues par le coach). */
+function copySession(s, date){
+  const v = (s.adapted && s.adapted.from) || {};
+  return { userId: s.userId, title: s.title, type: s.type, date, time: s.time || null,
+    plannedMin: v.plannedMin != null ? v.plannedMin : s.plannedMin,
+    targetIntensity: v.targetIntensity != null ? v.targetIntensity : s.targetIntensity,
+    notes: s.notes || "", exercises: (s.exercises || []).slice(), status: "planned" };
+}
+/** Copie d'une semaine (lundis `from` → `to`), sans re-tests ni séances libres, ni jours avant `day`. */
+function copyWeek(sessions, from, to, day){
+  const shift = diffDays(to, from), end = addDays(from, 7);
+  return (sessions || []).filter(s => s.date >= from && s.date < end && !s.retest && !s.adhoc)
+    .map(s => copySession(s, addDays(s.date, shift))).filter(s => !day || s.date >= day)
+    .sort((a, b) => (a.date + (a.time || "")) < (b.date + (b.time || "")) ? -1 : 1);
+}
 
 /** Petit générateur pseudo-aléatoire déterministe (même grimpeur, même semaine → mêmes choix). */
 function seeded(str){
@@ -125,4 +142,4 @@ function generateProgram(opts){
   return sessions;
 }
 
-export { DOMAIN_CAT, THEMES, generateProgram };
+export { DOMAIN_CAT, THEMES, copySession, copyWeek, generateProgram };

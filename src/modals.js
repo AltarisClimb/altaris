@@ -1,4 +1,4 @@
-import { $, $$, COPYRIGHT, addDays, esc, today, uid } from "./core.js";
+import { $, $$, COPYRIGHT, addDays, esc, today, uid, weekStart } from "./core.js";
 import { Access, Session, Store, audit, can, config, hasHealthConsent, planOf } from "./data.js";
 import { FEATURES } from "./domain/plans.js";
 import { Remote } from "./remote.js";
@@ -6,20 +6,21 @@ import { PLAN_PRICES } from "./config.js";
 import { DEFAULT_TIME, sessionStart } from "./domain/calendar.js";
 import { EXERCISES, EX_CATS, EX_LV_COLOR, exById, exField, exName } from "./domain/exercises.js";
 import { boulderOptions, sportOptions, trackFor } from "./domain/grades.js";
-import { generateProgram } from "./domain/program.js";
+import { copySession, copyWeek, generateProgram } from "./domain/program.js";
 import { latestAssessment } from "./domain/scoring.js";
 import { focusDomains } from "./domain/benchmarks.js";
 import { goalOf } from "./domain/periodization.js";
 import { retestStatus } from "./domain/progress.js";
 import { assessmentsOf } from "./domain/scoring.js";
 import { sessionLoad } from "./domain/workload.js";
-import { LANG, LI, fmtDateLong, fmtNum, t } from "./i18n/index.js";
+import { LANG, LI, fmtDate, fmtDateLong, fmtNum, t } from "./i18n/index.js";
 import { body, render } from "./main.js";
 import { topo } from "./ui/brand.js";
 import { Modal, toast } from "./ui/feedback.js";
 import { ic } from "./ui/icons.js";
 import { PAIN_SITES, kpi, painLabel } from "./views/climber.js";
 import { exerciseModal, sendMessage } from "./views/library.js";
+import { View } from "./views/shell.js";
 import { DAYS, SESSION_TYPES, fNum, fRange, fSelect, fYear } from "./views/onboarding.js";
 import { adaptNotice, adaptText, autoAdapt, saveTemplate, sessionLog } from "./views/training.js";
 import { revertAdaptation } from "./domain/adapt.js";
@@ -68,6 +69,7 @@ function sessionSheet(id){
       ((s.exercises || []).length && (isCoach || s.userId === me.id) ? '<button class="btn ghost" data-tpl>' + esc(t("tp.save")) + '</button>' : '') +
       (s.status === "done" && s.userId === me.id ? '<button class="btn ghost" data-share>' + ic("send") + esc(t("sh.share")) + '</button>' : '') +
       (s.status === "done" && s.userId === me.id ? '<button class="btn ghost" data-vid>' + ic("video") + esc(t("vd.send")) + '</button>' : '') +
+      (isCoach && !s.retest ? '<button class="btn" data-dup>' + ic("copy") + esc(t("cal.dup")) + '</button>' : '') +
       (isCoach ? '<button class="btn" data-edit>' + ic("edit") + esc(t("g.edit")) + '</button>' : '') +
       (s.status !== "done" && !isCoach ? '<button class="btn' + (canStart ? '' : ' pri') + '" data-val>' + ic("check") + esc(t("ov.validate")) + '</button>' : '') +
       /* Même action que le bouton Démarrer d'« Aujourd'hui » (actions.js). */
@@ -87,6 +89,8 @@ function sessionSheet(id){
       };
       mountReview(root, s, () => Modal.close());
       const e = $("[data-edit]", root); if (e) e.onclick = () => { Modal.close(); blockEditor(s.userId, s.date, s.id); };
+      const dup = $("[data-dup]", root);
+      if (dup) dup.onclick = () => { Modal.close(); const next = addDays(s.date, 7); blockEditor(s.userId, null, null, copySession(s, next < today() ? today() : next)); };
       const go = $("[data-go]", root); if (go) go.onclick = () => Modal.close();
       const v = $("[data-val]", root); if (v) v.onclick = () => { Modal.close(); rpeModal(s.id); };
       const m = $("[data-miss]", root); if (m) m.onclick = async () => {
@@ -161,11 +165,13 @@ function rpeModal(id){
 
 /** Crée ou modifie une séance. À la création, le grimpeur se choisit dans la
  *  fenêtre : userId ne fait que le présélectionner (vide = à choisir). */
-function blockEditor(userId, date, editId){
+/** `copy` (facultatif) : contenu d'une séance à dupliquer, enregistré comme une nouvelle séance. */
+function blockEditor(userId, date, editId, copy){
   const me = Session.live();
   const ex = editId ? Store.get("sessions", editId) : null;
+  const from = ex || copy || null;               // valeurs de départ du formulaire
   const routines = Store.list("routines").filter(r => r.coachId === me.id);
-  let picked = new Set((ex && ex.exercises) || []);
+  let picked = new Set((from && from.exercises) || []);
   const team = Access.climbers();
   if (!userId && team.length === 1) userId = team[0].id;
   if (userId && !team.some(c => c.id === userId)){ const c = Store.get("users", userId); if (c) team.unshift(c); }
@@ -174,7 +180,7 @@ function blockEditor(userId, date, editId){
     const athlete = Store.get("users", userId);
     return sessionStart({ date: d }, athlete && athlete.profile) || DEFAULT_TIME;
   };
-  const startTime = (ex && ex.time) || usualTime((ex && ex.date) || date || today());
+  const startTime = (from && from.time) || usualTime((from && from.date) || date || today());
   const render_ = (root) => {
     $("#be-ex", root).innerHTML = picked.size
       ? Array.from(picked).map(id => { const e = exById(id); return e ?
@@ -198,7 +204,7 @@ function blockEditor(userId, date, editId){
     render_(root);
   };
   Modal.open({
-    title: ex ? t("g.edit") : t("co.assignBlock"), wide: true,
+    title: ex ? t("g.edit") : copy ? t("cal.dupTitle") : t("co.assignBlock"), wide: true,
     body: '<div class="stack">' +
       (!ex && team.length ? '<label class="f"><span class="lb">' + esc(t("co.forWho")) + '</span><select class="inp" id="be-who">' +
         (userId ? '' : '<option value="" selected>' + esc(t("co.pickClimber")) + '</option>') +
@@ -206,23 +212,23 @@ function blockEditor(userId, date, editId){
         '</select></label>' : '') +
       '<div class="grid g2">' +
         '<label class="f"><span class="lb">' + esc(t("co.blockTitle")) + '</span>' +
-          '<input class="inp" id="be-title" value="' + esc(ex ? ex.title : "") + '" placeholder="' + esc(t("co.blockTitle")) + '"></label>' +
+          '<input class="inp" id="be-title" value="' + esc(from ? from.title : "") + '" placeholder="' + esc(t("co.blockTitle")) + '"></label>' +
         '<label class="f"><span class="lb">' + esc(t("g.date")) + '</span>' +
-          '<input class="inp num" type="date" id="be-date" value="' + esc(ex ? ex.date : (date || today())) + '"></label>' +
+          '<input class="inp num" type="date" id="be-date" value="' + esc(from ? from.date : (date || today())) + '"></label>' +
         /* Heure de début : pour l'agenda et le rappel 1 h avant. Par défaut, le créneau déclaré par le grimpeur ce jour-là. */
         '<label class="f"><span class="lb">' + esc(t("cal.time")) + '</span>' +
           '<input class="inp num" type="time" id="be-time" step="300" value="' + esc(startTime) + '">' +
           '<span class="hint">' + esc(t("cal.timeHint")) + '</span></label>' +
         '<label class="f"><span class="lb">' + esc(t("co.blockType")) + '</span><select class="inp" id="be-type">' +
-          SESSION_TYPES.map(x => '<option value="' + x + '"' + (ex && ex.type === x ? " selected" : "") + '>' + esc(t("st."+x)) + '</option>').join("") + '</select></label>' +
+          SESSION_TYPES.map(x => '<option value="' + x + '"' + (from && from.type === x ? " selected" : "") + '>' + esc(t("st."+x)) + '</option>').join("") + '</select></label>' +
         '<label class="f"><span class="lb">' + esc(t("co.blockDur")) + '</span>' +
-          '<span class="unit"><input class="inp num" type="number" id="be-dur" step="5" min="0" max="600" value="' + (ex ? ex.plannedMin : 90) + '">' +
+          '<span class="unit"><input class="inp num" type="number" id="be-dur" step="5" min="0" max="600" value="' + (from ? from.plannedMin : 90) + '">' +
           '<span class="u">' + esc(t("g.min")) + '</span></span></label>' +
       '</div>' +
-      '<label class="f"><span class="lb">' + esc(t("co.blockInt")) + ' — <span id="be-iv" class="num">' + (ex ? ex.targetIntensity : 6) + '</span>/10</span>' +
-        '<input type="range" id="be-int" min="1" max="10" step="1" value="' + (ex ? ex.targetIntensity : 6) + '"></label>' +
+      '<label class="f"><span class="lb">' + esc(t("co.blockInt")) + ' — <span id="be-iv" class="num">' + (from ? from.targetIntensity : 6) + '</span>/10</span>' +
+        '<input type="range" id="be-int" min="1" max="10" step="1" value="' + (from ? from.targetIntensity : 6) + '"></label>' +
       '<label class="f"><span class="lb">' + esc(t("co.blockNotes")) + '</span>' +
-        '<textarea class="inp" id="be-notes" placeholder="' + esc(t("cal.targetVol")) + ' / ' + esc(t("cal.targetInt")) + '">' + esc(ex ? ex.notes||"" : "") + '</textarea></label>' +
+        '<textarea class="inp" id="be-notes" placeholder="' + esc(t("cal.targetVol")) + ' / ' + esc(t("cal.targetInt")) + '">' + esc(from ? from.notes||"" : "") + '</textarea></label>' +
       (routines.length ? '<div class="stack sm"><span class="eyebrow">' + esc(t("co.fromRoutine")) + '</span>' +
         '<div class="row tight">' + routines.map(r => '<button class="filt" data-routine="' + esc(r.id) + '">' + esc(r.name) + '</button>').join("") + '</div></div>' : '') +
       '<div class="stack sm"><span class="eyebrow">' + esc(t("co.pickExercises")) + '</span>' +
@@ -243,7 +249,7 @@ function blockEditor(userId, date, editId){
       $("#be-cat", root).onchange = () => list_(root);
       /* Changer de grimpeur propose son heure habituelle, sauf si le coach a déjà réglé l'heure. */
       const who = $("#be-who", root);
-      let timeSet = !!ex;
+      let timeSet = !!from;
       $("#be-time", root).addEventListener("input", () => { timeSet = true; });
       if (who) who.onchange = () => {
         userId = who.value;
@@ -283,6 +289,51 @@ function blockEditor(userId, date, editId){
         audit(ex ? "session_updated" : "session_assigned", title);
         Remote.notify({ kind: "session", athleteId: userId, sessionId: id, update: !!ex });
         Modal.close(); toast(t("g.saved"), "good");
+      };
+    }
+  });
+}
+
+/** Recopier les séances d'une semaine d'un grimpeur vers l'une des semaines suivantes. */
+function copyWeekModal(userId, monday){
+  const me = Session.live(), u = Store.get("users", userId); if (!u) return;
+  const all = Store.list("sessions").filter(s => s.userId === userId);
+  const now = weekStart(today()), first = addDays(monday, 7) < now ? now : addDays(monday, 7);
+  const weeks = [0, 1, 2, 3, 4, 5].map(i => addDays(first, i * 7)).filter(w => copyWeek(all, monday, w, today()).length);
+  if (!weeks.length) return toast(t("cal.dupEmpty"), "crit");
+  const label = (d) => fmtDate(d, { day: "numeric", month: "long" });
+  Modal.open({
+    title: t("cal.dupWeek"),
+    body: '<div class="stack">' +
+      '<p class="small muted">' + esc(t("cal.dupWeekD", { name: u.name, from: label(monday), to: label(addDays(monday, 6)) })) + '</p>' +
+      '<label class="f"><span class="lb">' + esc(t("cal.dupTo")) + '</span><select class="inp" id="cw-to">' +
+        weeks.map(w => '<option value="' + w + '">' + esc(t("cal.dupWeekOf", { date: label(w) })) + '</option>').join("") + '</select></label>' +
+      '<div id="cw-list"></div></div>',
+    footer: '<button class="btn ghost" data-c>' + esc(t("g.cancel")) + '</button>' +
+      '<button class="btn pri" id="cw-ok">' + ic("copy") + esc(t("cal.dup")) + '</button>',
+    onMount(root){
+      const to = $("#cw-to", root);
+      const show = () => {
+        const busy = all.some(s => s.date >= to.value && s.date < addDays(to.value, 7));
+        $("#cw-list", root).innerHTML = '<div class="stack sm">' +
+          (busy ? '<div class="notice warn">' + ic("info") + '<span>' + esc(t("cal.dupBusy")) + '</span></div>' : '') +
+          '<ul class="small" style="line-height:1.7;padding-left:18px;margin:0">' + copyWeek(all, monday, to.value, today()).map(s =>
+            '<li><b>' + esc(s.title) + '</b> · ' + esc(fmtDate(s.date, { weekday: "long", day: "numeric", month: "long" })) + '</li>').join("") + '</ul></div>';
+      };
+      show(); to.onchange = show;
+      $("[data-c]", root).onclick = () => Modal.close();
+      const ok = $("#cw-ok", root);
+      ok.onclick = async () => {
+        ok.disabled = true;
+        const week = to.value; let lastId = null;
+        for (const s of copyWeek(all, monday, week, today())){
+          const id = uid("s");
+          if (await Store.put("sessions", id, Object.assign({ id, coachId: me.id }, s))) lastId = id;
+        }
+        if (!lastId){ ok.disabled = false; return toast(t("er.saveFailed"), "crit"); }
+        audit("week_copied", monday + " → " + week);
+        Remote.notify({ kind: "session", athleteId: userId, sessionId: lastId });   // une seule notification
+        View.calDate = week; Modal.close(); render(); toast(t("cal.dupDone"), "good");
       };
     }
   });
@@ -778,4 +829,4 @@ function withHealthConsent(action){
   healthConsentModal(() => action());
 }
 
-export { accountEditModal, availModal, blockEditor, calendarSubscribeModal, deleteAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent };
+export { accountEditModal, availModal, blockEditor, calendarSubscribeModal, copyWeekModal, deleteAccountModal, healthConsentModal, kudosModal, plansModal, programModal, withPlan, legalModal, painModal, profileEditModal, rpeModal, sessionSheet, videoCheckModal, withHealthConsent };
