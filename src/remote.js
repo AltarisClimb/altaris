@@ -514,11 +514,15 @@ const Remote = {
 
   /** Renvoie true si une session est ouverte, false si l'e-mail doit être confirmé. */
   /** names = { first, last, full } ; le serveur recompose « Prénom NOM » à partir de first/last.
-   *  pro : inscription comme coach (le compte reste grimpeur jusqu'à la décision d'un admin). */
-  async signUp(email, password, names, pro){
+   *  pro : inscription comme coach (le compte reste grimpeur jusqu'à la décision d'un admin).
+   *  accepted = { version, minAge } : conditions acceptées et âge minimum déclaré ; le serveur
+   *  les enregistre avec sa propre date (table terms_acceptances). Obligatoire. */
+  async signUp(email, password, names, pro, accepted){
+    if (!accepted || !accepted.version || !accepted.minAge) throw new Error("terms not accepted");
     const { data, error } = await this.client.auth.signUp({
       email, password,
-      options: { data: { first_name: names.first, last_name: names.last, full_name: names.full, wants_coach: !!pro },
+      options: { data: { first_name: names.first, last_name: names.last, full_name: names.full, wants_coach: !!pro,
+                         terms_version: accepted.version, min_age: String(accepted.minAge) },
                  emailRedirectTo: location.origin + location.pathname }
     });
     if (error) throw error;

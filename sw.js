@@ -4,15 +4,14 @@
    Strategy:
    - App shell (this origin): stale-while-revalidate, so a dropped
      connection at the wall never blanks the page.
-   - Google Fonts: cache-first, they never change under a given URL.
    - Everything else: network, falling back to cache.
 
-   PRECACHE lists every module. It is generated from the source tree —
-   if you add a file under src/, add it here too or it will be missing
-   offline. Bump VERSION on every release so clients refresh the cache. */
+   PRECACHE lists every module and font. It is generated from the source
+   tree — if you add a file under src/ or a font under fonts/, add it here
+   too or it will be missing offline. Bump VERSION on every release so
+   clients refresh the cache. */
 const VERSION = "altaris-v1.29.0";
 const SHELL = VERSION + "-shell";
-const FONTS = VERSION + "-fonts";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -22,6 +21,22 @@ const PRECACHE = [
   "./icon-512.png",
   "./icon-any-192.png",
   "./icon-any-512.png",
+  "./fonts/barlow-v13-latin-400.woff2",
+  "./fonts/barlow-v13-latin-500.woff2",
+  "./fonts/barlow-v13-latin-600.woff2",
+  "./fonts/barlow-v13-latin-700.woff2",
+  "./fonts/barlow-v13-latin-ext-400.woff2",
+  "./fonts/barlow-v13-latin-ext-500.woff2",
+  "./fonts/barlow-v13-latin-ext-600.woff2",
+  "./fonts/barlow-v13-latin-ext-700.woff2",
+  "./fonts/cormorant-garamond-v21-latin-ext.woff2",
+  "./fonts/cormorant-garamond-v21-latin.woff2",
+  "./fonts/ibm-plex-mono-v23-latin-400.woff2",
+  "./fonts/ibm-plex-mono-v23-latin-500.woff2",
+  "./fonts/ibm-plex-mono-v23-latin-600.woff2",
+  "./fonts/ibm-plex-mono-v23-latin-ext-400.woff2",
+  "./fonts/ibm-plex-mono-v23-latin-ext-500.woff2",
+  "./fonts/ibm-plex-mono-v23-latin-ext-600.woff2",
   "./src/actions.js",
   "./src/bus.js",
   "./src/config.js",
@@ -35,6 +50,7 @@ const PRECACHE = [
   "./src/domain/gear.js",
   "./src/domain/grades.js",
   "./src/domain/hang.js",
+  "./src/domain/legal.js",
   "./src/domain/loads.js",
   "./src/domain/logbook.js",
   "./src/domain/periodization.js",
@@ -52,6 +68,8 @@ const PRECACHE = [
   "./src/i18n/en-US.js",
   "./src/i18n/fr-FR.js",
   "./src/i18n/index.js",
+  "./src/i18n/legal-en.js",
+  "./src/i18n/legal-fr.js",
   "./src/main.js",
   "./src/media.js",
   "./src/modals.js",
@@ -64,6 +82,7 @@ const PRECACHE = [
   "./src/ui/charts.js",
   "./src/ui/components.css",
   "./src/ui/feedback.js",
+  "./src/ui/fonts.css",
   "./src/ui/icons.js",
   "./src/ui/poses.js",
   "./src/ui/tokens.css",
@@ -76,6 +95,7 @@ const PRECACHE = [
   "./src/views/calls.js",
   "./src/views/climber.js",
   "./src/views/hang.js",
+  "./src/views/legal.js",
   "./src/views/library.js",
   "./src/views/logbook.js",
   "./src/views/onboarding.js",
@@ -113,24 +133,6 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-
-  // Google Fonts — immutable once fetched
-  if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
-    e.respondWith(
-      caches.open(FONTS).then(async cache => {
-        const hit = await cache.match(req);
-        if (hit) return hit;
-        try {
-          const res = await fetch(req);
-          if (res.ok) cache.put(req, res.clone());
-          return res;
-        } catch (err) {
-          return hit || Response.error();
-        }
-      })
-    );
-    return;
-  }
 
   if (url.origin !== self.location.origin) return;
 
